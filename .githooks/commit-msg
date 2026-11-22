@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# BlackList 提交信息规范校验（Conventional Commits 子集）。
+# 格式：<type>(<scope>): <subject>
+# 安装：git config core.hooksPath .githooks
+
+set -euo pipefail
+
+msg_file="${1:?缺少提交信息文件}"
+header=$(grep -v '^#' "$msg_file" | sed -n '/[^[:space:]]/{p;q;}' | tr -d '\r')
+
+# 合并、rebase、revert、fixup/squash/amend 等自动消息放行
+case "$header" in
+  Merge* | Rebase* | Revert* | fixup!* | squash!* | amend!*) exit 0 ;;
+esac
+
+if [ -z "$header" ]; then
+  echo "✖ commit-msg: 提交信息为空。" >&2
+  exit 1
+fi
+
+pattern='^(feat|fix|docs|data|refactor|perf|test|build|ci|chore|style|revert)(\([a-zA-Z0-9_./-]+\))?!?: .+'
+
+if ! printf '%s\n' "$header" | grep -Eq "$pattern"; then
+  cat >&2 <<'EOF'
+✖ commit-msg: 提交信息不符合规范。
+
+  正确格式：<type>(<scope>): <subject>
+  例：feat(core): 增加冻结事件去重规则
+      fix(rpc): 参照端 429 时重试一次
+      docs: 补充数据字典的排除规则
+
+  type 取值：feat fix docs data refactor perf test build ci chore style revert
+  subject 用一句话说明"做了什么"，不要写 update / fix bug / 修改。
+EOF
+  exit 1
+fi
+
+# 首行长度：中文字符按显示宽度宽松放宽到 100
+len=$(printf '%s' "$header" | wc -m | tr -d ' ')
+if [ "$len" -gt 100 ]; then
+  echo "✖ commit-msg: 首行 $len 字，超过 100 字上限，请把细节放进正文。" >&2
+  exit 1
+fi
+
+exit 0

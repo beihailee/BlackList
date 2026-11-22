@@ -1,0 +1,11 @@
+
+# BlackList 提交信息模板（git config commit.template .gitmessage）
+#
+# 首行格式：<type>(<scope>): <subject>
+#   type: feat fix docs data refactor perf test build ci chore style revert
+#   例：feat(core): 增加冻结事件去重规则
+#
+# 空行后写：
+#   - 为什么改 / 影响哪个批次、摘要或文档
+#   - 验证方式（例如 python scripts/audit_dataset.py --write）
+#   - Refs: docs/xxx.md §x

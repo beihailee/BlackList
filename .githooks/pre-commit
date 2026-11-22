@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# BlackList 提交前体检：密钥、原始数据、超大文件、私钥内容一律不进库。
+# 安装：git config core.hooksPath .githooks
+
+set -euo pipefail
+
+fail() {
+  echo "✖ pre-commit: $*" >&2
+  exit 1
+}
+
+staged_files() {
+  git diff --cached --name-only --diff-filter=ACMR -z
+}
+
+# 1) 环境变量与密钥文件
+while IFS= read -r -d '' f; do
+  case "$f" in
+    .env | */.env | .env.* | */.env.*)
+      [ "$f" = ".env.example" ] || fail "禁止提交环境变量文件：${f}（只允许 .env.example）"
+      ;;
+  esac
+done < <(staged_files)
+
+# 2) 原始 / 派生数据（靠 DATASET.md §5 重建，不入库）
+while IFS= read -r -d '' f; do
+  case "$f" in
+    data/* | */data/*) fail "禁止提交 data/ 下的文件：$f" ;;
+  esac
+done < <(staged_files)
+
+# 3) 单文件超过 25MB 的文件
+while IFS= read -r -d '' f; do
+  [ -f "$f" ] || continue
+  size=$(wc -c <"$f" | tr -d ' ')
+  if [ "$size" -gt 26214400 ]; then
+    fail "文件超过 25MB：${f}（$((size / 1048576))MB），请用 Git LFS 或外部快照"
+  fi
+done < <(staged_files)
+
+# 4) 明显是私钥的内容
+if git diff --cached --diff-filter=ACMR -- . ':!*.md' | grep -Eq -- '-----BEGIN [A-Z ]*PRIVATE KEY-----'; then
+  fail "暂存内容里检测到私钥块"
+fi
+
+exit 0
