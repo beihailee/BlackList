@@ -321,7 +321,9 @@ def main():
     try:
         build()
     except (OSError, ValueError) as exc:
-        parser.exit(1, f"Study inputs unavailable: {exc}\nSee docs/delivery.md for the required snapshots.\n")
+        # 固定研究快照缺失时仍然启动：/api/overview 已按块降级，扩展层与实时区块可独立查看。
+        print(f"warning: 研究快照未加载（{exc}）；跨链对比与深度实证将显示为空。"
+              "完整快照见 docs/delivery.md。", file=sys.stderr, flush=True)
     workers = {}
     try:
         if args.sync_once:

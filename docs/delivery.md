@@ -15,7 +15,7 @@ python3 scripts/dashboard.py --live --port 8778 --open
 python3 scripts/dashboard.py --sync-once
 ```
 
-打开 <http://127.0.0.1:8778>（若未指定 `--port` 则为 <http://127.0.0.1:8765>）。macOS 也可以双击根目录的 `启动审核看板.command`，它会以 `--live --port 8778 --open` 实时模式启动。按 Ctrl+C 退出，重新启动时接续既有 SQLite 断点。更换端口可加 `--port 8779`。如需连续运行，保持终端进程、本机电源及网络连接。同一个项目目录运行一套采集即可。执行单轮补扫前先退出该目录的持续采集进程，以避免同时写同一份断点。
+打开 <http://127.0.0.1:8778>（若未指定 `--port` 则为 <http://127.0.0.1:8765>）。若 `data/observations/comparison/` 等固定快照缺失，看板仍会启动并在页面顶部提示：跨链与深度实证区块留空，扩展层（Base / Arbitrum、标签、定向流出、截止余额）与实时采集照常工作。macOS 也可以双击根目录的 `启动审核看板.command`，它会以 `--live --port 8778 --open` 实时模式启动。按 Ctrl+C 退出，重新启动时接续既有 SQLite 断点。更换端口可加 `--port 8779`。如需连续运行，保持终端进程、本机电源及网络连接。同一个项目目录运行一套采集即可。执行单轮补扫前先退出该目录的持续采集进程，以避免同时写同一份断点。
 
 Linux 和 macOS 终端可以用 `export` 设置以下环境变量。Windows PowerShell 使用 `$env:VARIABLE_NAME = "value"`。增量脚本从进程环境读取这些变量；原有归档重建流程仍按 README 的 `.env` 加载规则运行。
 
@@ -58,7 +58,7 @@ python3 scripts/compare_observed_events.py --fetch-ethereum --fetch-tron-bounds 
 
 Ethereum 历史 fetch 使用支持大区间 `eth_getLogs` 的归档端点。提供商限制区间时，可继续使用附带快照。离线检查按 `config/study_snapshot.json` 校验固定输入，再把可重建表生成到临时目录，逐文件比对。课程交付包已包含固定快照、33 个原归档派生核验文件及离线聚类/追踪器审计输入，可寄给组员或用于课程提交。原项目目录中的滚动数据和 SQLite 会随本机采集继续更新。
 
-复现分为三层：Tier 1（完全离线）可在无网络条件下运行 `verify_delivery.py`、`build_study.py`、`analyze_clusters_and_discrepancies.py` 与全部 16 项回归测试；Tier 2（公共 RPC / API）可复验 Binance 案例与 TRON 增量回执；Tier 3（归档 RPC）对应从零重跑 `data/raw/` 原始缓存与 67 项原归档审计，详参 [原复现说明](reproduction.md)。
+复现分为三层：Tier 1（完全离线）可在无网络条件下运行 `verify_delivery.py`、`build_study.py`、`analyze_clusters_and_discrepancies.py`、`expansion_overview.py` 与全部 42 项回归测试（7 项在缺少 `data/` 时跳过）；Tier 2（公共 RPC / API）可复验 Binance 案例与 TRON 增量回执；Tier 3（归档 RPC）对应从零重跑 `data/raw/` 原始缓存与 67 项原归档审计，详参 [原复现说明](reproduction.md)。
 
 ## 验证口径
 

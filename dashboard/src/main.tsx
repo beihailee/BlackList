@@ -308,6 +308,15 @@ function App() {
             </div>
           )}
 
+          {data && (data.study?.history?.length ?? 0) === 0 && (
+            <div className="error-banner" role="status">
+              <CircleAlert size={16} aria-hidden />
+              固定研究快照未加载（{`data/observations/comparison/study.json`} 缺失）：跨链对比与深度实证区块将为空。
+              扩展层（Base / Arbitrum、标签、定向流出、截止余额）与实时采集不受影响，快照获取方式见
+              <a href="/docs/delivery.md" target="_blank" rel="noreferrer">交付指南</a>。
+            </div>
+          )}
+
           {!data && !error && (
             <div className="stack-lg">
               <div className="skeleton" style={{ height: 102 }} />

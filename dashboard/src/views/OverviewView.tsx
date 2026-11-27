@@ -159,27 +159,36 @@ export function OverviewView({
               <p>每项结论均对应独立可复现数据表，点击条目直接进入专题工作台</p>
             </div>
           </div>
-          <div className="panel-body flush">
-            <div className="finding-list interactive">
-              {findings.map((item) => (
-                <button
-                  key={item.index}
-                  type="button"
-                  className="finding-row"
-                  onClick={item.onClick}
-                >
-                  <span className="finding-idx mono" aria-hidden>{item.index}</span>
-                  <div className="finding-copy">
-                    <strong>{item.title}</strong>
-                    <p>{item.detail}</p>
-                  </div>
-                  <span className="finding-cta">
-                    {item.action}
-                    <ChevronRight size={14} aria-hidden />
-                  </span>
-                </button>
-              ))}
-            </div>
+          <div className={`panel-body ${aligned ? "flush" : ""}`}>
+            {!aligned && (
+              <p className="footnote" style={{ borderTop: "none", paddingTop: 0, marginTop: 0 }}>
+                核心实证发现依赖 33 月同窗研究快照（<span className="mono">data/observations/aligned-study/</span>），
+                当前工作区未加载该快照，因此不展示结论条目——避免用空数据渲染出「0 次」这类误导性数字。
+                扩展层（Base / Arbitrum、标签、定向流出、截止余额）与实时采集不受影响。
+              </p>
+            )}
+            {aligned && (
+              <div className="finding-list interactive">
+                {findings.map((item) => (
+                  <button
+                    key={item.index}
+                    type="button"
+                    className="finding-row"
+                    onClick={item.onClick}
+                  >
+                    <span className="finding-idx mono" aria-hidden>{item.index}</span>
+                    <div className="finding-copy">
+                      <strong>{item.title}</strong>
+                      <p>{item.detail}</p>
+                    </div>
+                    <span className="finding-cta">
+                      {item.action}
+                      <ChevronRight size={14} aria-hidden />
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
         </section>
 
@@ -190,9 +199,11 @@ export function OverviewView({
                 <h2>同期 USDT 加黑次数占比</h2>
                 <p>2024-01 至 2026-09 完整 33 个月跨链日志</p>
               </div>
-              <span className="pill-tag tron">{ratio} 倍</span>
+              {aligned && <span className="pill-tag tron">{ratio} 倍</span>}
             </div>
             <div className="panel-body">
+              {aligned ? (
+                <>
               <div className="split-bar" aria-hidden>
                 <span style={{ width: `${ethShare}%`, background: "var(--eth)" }} />
                 <span style={{ flex: 1, background: "var(--tron)" }} />
@@ -212,6 +223,12 @@ export function OverviewView({
               <p className="footnote">
                 计数反映合约事件发生次数，未按活跃地址或交易量归一化。
               </p>
+                </>
+              ) : (
+                <p className="footnote" style={{ borderTop: "none", paddingTop: 0, marginTop: 0 }}>
+                  33 月同窗快照未加载，此处不展示占比——空数据下的 50/50 只是占位视觉，不是研究结论。
+                </p>
+              )}
             </div>
           </section>
 
