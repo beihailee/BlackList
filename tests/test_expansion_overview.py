@@ -1,0 +1,391 @@
+"""Offline tests for the expansion overlay and the Dune outflow importer.
+
+Every fixture is built inside a temporary directory, so these tests never depend
+on the delivered ``data/`` tree and they exercise the degrade paths explicitly.
+"""
+from __future__ import annotations
+
+import csv
+import hashlib
+import json
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+
+import expansion_overview
+from expansion_overview import build, monthly_series
+from import_dune_exchange_outflows import import_outflows, normalize_rows, share_str
+
+ADDRESS_A = "0x" + "a1" * 20
+ADDRESS_B = "0x" + "b2" * 20
+ADDRESS_C = "0x" + "c3" * 20
+ADDRESS_D = "0x" + "d4" * 20
+ADDRESS_E = "0x" + "e5" * 20
+EVENT_FIELDS = ("chain chain_id token contract event_type address block_number block_hash block_time_utc "
+                "transaction_hash log_index topics data source_rpc host").split()
+CUTOFF_FIELDS = ("chain chain_id token address balance_block balance_time_utc balance_raw balance_token "
+                 "status missing_reason").split()
+LABEL_FIELDS = ("chain address entity label_date label_date_basis wallet_type source_name source_url "
+                "snapshot_sha256").split()
+OUTFLOW_FIELDS = ("cohort address token freeze_time_utc gross_1d_raw gross_7d_raw labeled_1d_raw labeled_7d_raw "
+                  "gross_1d_token gross_7d_token labeled_1d_token labeled_7d_token transfer_count").split()
+DUNE_FIELDS = ("address token freeze_time gross_1d_raw gross_7d_raw labeled_1d_raw labeled_7d_raw "
+               "transfer_count").split()
+LABEL_SNAPSHOT = "1" * 64
+
+
+def sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def write_text(path: Path, text: str) -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+    return path
+
+
+def write_csv(path: Path, fields: list[str], rows: list[dict]) -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", encoding="utf-8", newline="") as stream:
+        writer = csv.DictWriter(stream, fieldnames=fields)
+        writer.writeheader()
+        writer.writerows(rows)
+    return path
+
+
+def write_json(path: Path, payload: dict) -> Path:
+    return write_text(path, json.dumps(payload, indent=2, sort_keys=True))
+
+
+def event_row(address: str, event_type: str, block: int, time_utc: str) -> dict:
+    return {
+        "chain": "base", "chain_id": 8453, "token": "USDC", "contract": "0x" + "f" * 40,
+        "event_type": event_type, "address": address, "block_number": block,
+        "block_hash": "0x" + "1" * 64, "block_time_utc": time_utc,
+        "transaction_hash": "0x" + f"{block:064x}", "log_index": 0,
+        "topics": "[]", "data": "0x", "source_rpc": "fixture", "host": "fixture",
+    }
+
+
+def fixture_root(temp: Path, *, with_ethereum: bool = False, declare_integrity: bool = True) -> Path:
+    """Minimal but realistic expansion tree: Base with cutoff, Arbitrum events only."""
+    root = temp
+    write_json(root / "config/chains.json", {
+        "base": {"chain": "base", "chain_id": 8453, "token": "USDC", "decimals": 6, "contract": "0x" + "f" * 40},
+        "arbitrum": {"chain": "arbitrum", "chain_id": 42161, "token": "USDC", "decimals": 6, "contract": "0x" + "e" * 40},
+    })
+
+    base_events = write_csv(root / "data/observations/base/events.csv", EVENT_FIELDS, [
+        event_row(ADDRESS_A, "freezing", 10, "2024-01-05T00:00:00Z"),
+        event_row(ADDRESS_B, "freezing", 20, "2024-01-20T00:00:00Z"),
+        event_row(ADDRESS_C, "freezing", 21, "2024-01-05T06:00:00Z"),
+        event_row(ADDRESS_A, "unfreezing", 30, "2024-03-05T00:00:00Z"),
+    ])
+    write_json(root / "data/observations/base/summary.json", {
+        "chain": "base", "chain_id": 8453, "token": "USDC", "contract": "0x" + "f" * 40,
+        "event_counts": {"freezing": 3, "unfreezing": 1}, "events": 4, "unique_addresses": 3,
+        "first_block": 10, "last_block": 30,
+        "first_time_utc": "2024-01-05T00:00:00Z", "last_time_utc": "2024-03-05T00:00:00Z",
+    })
+    write_json(root / "data/observations/base/manifest.json", {"events_sha256": sha256(base_events)})
+
+    balances = write_csv(root / "data/observations/base/cutoff_balances.csv", CUTOFF_FIELDS, [
+        dict(chain="base", chain_id=8453, token="USDC", address=ADDRESS_A, balance_block=52011726,
+             balance_time_utc="2026-09-30T23:59:59Z", balance_raw="12500000", balance_token="12.5",
+             status="complete", missing_reason=""),
+        dict(chain="base", chain_id=8453, token="USDC", address=ADDRESS_B, balance_block=52011726,
+             balance_time_utc="2026-09-30T23:59:59Z", balance_raw="0", balance_token="0",
+             status="complete", missing_reason=""),
+        dict(chain="base", chain_id=8453, token="USDC", address=ADDRESS_C, balance_block=52011726,
+             balance_time_utc="2026-09-30T23:59:59Z", balance_raw="0", balance_token="0",
+             status="complete", missing_reason=""),
+    ])
+    write_json(root / "data/observations/base/cutoff_balances_summary.json", {
+        "chain": "base", "chain_id": 8453, "token": "USDC", "addresses": 3, "complete": 3,
+        "zero_balance": 2, "unavailable": 0, "cutoff": "2026-10-01T00:00:00Z",
+        "cutoff_block": 52011726, "cutoff_block_time_utc": "2026-09-30T23:59:59Z", "total_token": "12.500000",
+        "events_sha256": sha256(base_events) if declare_integrity else "0" * 64,
+        "balances_sha256": sha256(balances),
+    })
+
+    arbitrum_events = write_csv(root / "data/observations/arbitrum/events.csv", EVENT_FIELDS, [
+        dict(event_row(ADDRESS_D, "freezing", 100, "2024-02-10T00:00:00Z"), chain="arbitrum", chain_id=42161,
+             contract="0x" + "e" * 40),
+    ])
+    write_json(root / "data/observations/arbitrum/summary.json", {
+        "chain": "arbitrum", "chain_id": 42161, "token": "USDC", "contract": "0x" + "e" * 40,
+        "event_counts": {"freezing": 1, "unfreezing": 0}, "events": 1, "unique_addresses": 1,
+        "first_block": 100, "last_block": 100,
+        "first_time_utc": "2024-02-10T00:00:00Z", "last_time_utc": "2024-02-10T00:00:00Z",
+    })
+    write_json(root / "data/observations/arbitrum/manifest.json", {"events_sha256": sha256(arbitrum_events)})
+
+    labels = write_csv(root / "data/raw/exchange_labels/exchange_labels.csv", LABEL_FIELDS, [
+        dict(chain="base", address=ADDRESS_A, entity="Binance", label_date="2024-01-01",
+             label_date_basis="added_date", wallet_type="hot", source_name="fixture",
+             source_url="https://example.org", snapshot_sha256=LABEL_SNAPSHOT),
+        dict(chain="base", address=ADDRESS_B, entity="OKX", label_date="2024-01-10",
+             label_date_basis="added_date", wallet_type="hot", source_name="fixture",
+             source_url="https://example.org", snapshot_sha256=LABEL_SNAPSHOT),
+        dict(chain="base", address=ADDRESS_C, entity="Kraken", label_date="2024-01-05",
+             label_date_basis="added_date", wallet_type="hot", source_name="fixture",
+             source_url="https://example.org", snapshot_sha256=LABEL_SNAPSHOT),
+        dict(chain="arbitrum", address=ADDRESS_D, entity="Binance", label_date="",
+             label_date_basis="", wallet_type="hot", source_name="fixture",
+             source_url="https://example.org", snapshot_sha256=LABEL_SNAPSHOT),
+    ])
+    write_json(root / "data/raw/exchange_labels/exchange_labels.summary.json", {
+        "labels": 4, "dated_labels": 3, "undated_labels": 1,
+        "by_chain": {"base": 3, "arbitrum": 1}, "output_sha256": sha256(labels),
+        "generated_at_utc": "2026-11-27T10:22:32+00:00",
+    })
+
+    outflow_rows = [
+        dict(cohort="ofac_matched_starts", address=ADDRESS_A, token="USDT",
+             freeze_time_utc="2023-10-19T20:37:35Z", gross_1d_raw=0, gross_7d_raw=103966679,
+             labeled_1d_raw=0, labeled_7d_raw=0, gross_1d_token="0", gross_7d_token="103.966679",
+             labeled_1d_token="0", labeled_7d_token="0", transfer_count=1),
+        dict(cohort="oct29_2026_cluster", address=ADDRESS_B, token="USDT",
+             freeze_time_utc="2026-10-29T21:01:35Z", gross_1d_raw=500000000000, gross_7d_raw=500000000000,
+             labeled_1d_raw=100000000000, labeled_7d_raw=100000000000, gross_1d_token="500000",
+             gross_7d_token="500000", labeled_1d_token="100000", labeled_7d_token="100000", transfer_count=11),
+    ]
+    outflows_csv = write_csv(root / "data/observations/expansion/exchange_outflows.csv",
+                             OUTFLOW_FIELDS, outflow_rows)
+    write_json(root / "data/observations/expansion/exchange_outflows.summary.json", {
+        "schema_version": "dune_exchange_outflows.v1",
+        "decimals": 6,
+        "output_sha256": sha256(outflows_csv),
+        "generated_at_utc": "2026-11-27T11:00:00+00:00",
+        "cohorts": {
+            "ofac_matched_starts": {"events": 1, "addresses": 1, "tokens": {"USDT": 1},
+                                    "windows": {"1d": {"labeled_share": None}, "7d": {"labeled_share": "0"}}},
+            "oct29_2026_cluster": {"events": 1, "addresses": 1, "tokens": {"USDT": 1},
+                                   "windows": {"1d": {"labeled_share": "0.2"}, "7d": {"labeled_share": "0.2"}}},
+        },
+        "executions": {"ofac": "01TESTOFAC", "cluster": "01TESTCLUSTER"},
+        "method": {"scope": "direct transfers only"},
+    })
+
+    write_json(root / "data/observations/trackers/manifest.json", {
+        "snapshots": [{
+            "source": "blocksec_usdc", "source_name": "BlockSec USDC Freeze Tracker",
+            "retrieved_at_utc": "2026-11-27T09:37:51+00:00", "url": "https://example.org/tracker",
+            "raw_sha256": "2" * 64,
+            "summary": {"rows": 100, "by_chain_id": {"8453": 17, "42161": 8},
+                        "by_event_type": {"freeze": 97, "unfreeze": 3}},
+        }],
+    })
+
+    if with_ethereum:
+        write_json(root / "data/observations/ethereum-study/ethereum-logs.json", [
+            {"address": ADDRESS_E, "block_time_utc": "2024-02-01T00:00:00Z", "event_type": "freezing"},
+        ])
+        with (root / "data/raw/exchange_labels/exchange_labels.csv").open("a", encoding="utf-8", newline="") as stream:
+            csv.writer(stream).writerow(["ethereum", ADDRESS_E, "Coinbase", "2024-01-01", "added_date",
+                                         "hot", "fixture", "https://example.org", LABEL_SNAPSHOT])
+    return root
+
+
+class MonthlySeriesTest(unittest.TestCase):
+    def test_gap_months_are_filled_with_zeros(self):
+        events = [
+            event_row(ADDRESS_A, "freezing", 10, "2024-01-05T00:00:00Z"),
+            event_row(ADDRESS_A, "unfreezing", 20, "2024-03-05T00:00:00Z"),
+        ]
+        series = monthly_series(events)
+        self.assertEqual([row["month"] for row in series], ["2024-01", "2024-02", "2024-03"])
+        self.assertEqual(series[0]["freezing"], 1)
+        self.assertEqual(series[1], {"month": "2024-02", "freezing": 0, "unfreezing": 0, "addresses": 0})
+        self.assertEqual(series[2]["unfreezing"], 1)
+
+    def test_events_without_timestamps_are_skipped(self):
+        self.assertEqual(monthly_series([event_row(ADDRESS_A, "freezing", 1, "")]), [])
+
+
+class ExpansionOverlayTest(unittest.TestCase):
+    def build(self, **kwargs):
+        with tempfile.TemporaryDirectory() as td:
+            root = fixture_root(Path(td), **kwargs)
+            return build(root, use_cache=False)
+
+    def test_chain_events_and_cutoff_are_wired_through(self):
+        payload = self.build()
+        base = payload["chains"]["base"]
+        self.assertEqual((base["events"], base["freezing"], base["unfreezing"]), (4, 3, 1))
+        self.assertEqual(base["integrity"]["events_sha256_match"], True)
+        self.assertEqual(base["integrity"]["balances_sha256_match"], True)
+        cutoff = base["cutoff"]
+        self.assertEqual(cutoff["addresses"], 3)
+        self.assertEqual(cutoff["zero_balance"], 2)
+        self.assertEqual(cutoff["nonzero"], 1)
+        self.assertEqual(cutoff["total_token"], "12.500000")
+        self.assertTrue(cutoff["total_matches_rows"])
+        self.assertEqual(cutoff["top_addresses"], [{"address": ADDRESS_A, "balance_token": "12.5"}])
+        self.assertEqual(payload["totals"]["events"], 5)
+        self.assertEqual(payload["totals"]["cutoff_addresses"], 3)
+
+    def test_missing_cutoff_degrades_to_null_with_warning(self):
+        payload = self.build()
+        self.assertIsNone(payload["chains"]["arbitrum"]["cutoff"])
+        self.assertIn("arbitrum: 未找到截止余额 artifacts，截止区块留空", payload["warnings"])
+
+    def test_label_overlap_requires_strictly_earlier_label_date(self):
+        payload = self.build()
+        overlap = payload["exchange_labels"]["overlap"]["base"]
+        self.assertEqual(overlap, {"status": "computed", "checked_events": 3,
+                                   "freezing_events": 2, "addresses": 2})
+        labels = payload["exchange_labels"]
+        self.assertEqual((labels["labels"], labels["dated_labels"], labels["undated_labels"]), (4, 3, 1))
+        self.assertEqual(labels["unique_addresses"], 4)
+        self.assertEqual(labels["entities"][0]["entity"], "Binance")
+        self.assertTrue(labels["source"]["sha256_matches"])
+
+    def test_ethereum_overlap_is_computed_when_logs_are_present(self):
+        payload = self.build(with_ethereum=True)
+        self.assertEqual(payload["exchange_labels"]["overlap"]["ethereum"],
+                         {"status": "computed", "checked_events": 1, "freezing_events": 1, "addresses": 1})
+        self.assertNotIn("exchange labels: Ethereum 事件缺失，标签重叠只在 Base/Arbitrum 上计算", payload["warnings"])
+
+    def test_declared_digest_mismatch_is_reported(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = fixture_root(Path(td), declare_integrity=False)
+            payload = build(root, use_cache=False)
+        base = payload["chains"]["base"]
+        self.assertFalse(base["integrity"]["events_sha256_match"])
+        self.assertTrue(any("sha256 与声明值不一致" in warning for warning in payload["warnings"]))
+
+    def test_outflows_and_tracker_snapshot_are_exposed(self):
+        payload = self.build()
+        outflows = payload["outflows"]
+        self.assertEqual(outflows["executions"]["ofac"], "01TESTOFAC")
+        self.assertEqual(outflows["top_events"]["oct29_2026_cluster"][0]["address"], ADDRESS_B)
+        self.assertEqual(outflows["top_events"]["ofac_matched_starts"][0]["gross_7d_token"], "103.966679")
+        self.assertTrue(outflows["source"]["csv_sha256_matches"])
+        tracker = payload["tracker_cross_check"][0]
+        self.assertEqual(tracker["by_chain_id"]["8453"], 17)
+
+    def test_empty_tree_degrades_without_raising(self):
+        with tempfile.TemporaryDirectory() as td:
+            payload = build(Path(td), use_cache=False)
+        self.assertEqual(payload["schema_version"], expansion_overview.SCHEMA_VERSION)
+        self.assertEqual(payload["chains"]["base"]["events"], 0)
+        self.assertIsNone(payload["chains"]["base"]["cutoff"])
+        self.assertIsNone(payload["exchange_labels"])
+        self.assertIsNone(payload["outflows"])
+        self.assertTrue(any("exchange labels: 未找到 canonical 标签表" in w for w in payload["warnings"]))
+        self.assertTrue(any("outflows: 未找到 canonical 摘要" in w for w in payload["warnings"]))
+
+    def test_cache_invalidates_when_a_watched_file_changes(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = fixture_root(Path(td))
+            first = build(root)
+            self.assertIs(build(root), first)
+            with (root / "data/observations/base/summary.json").open("a", encoding="utf-8") as stream:
+                stream.write("\n")
+            self.assertIsNot(build(root), first)
+
+
+class OutflowImporterTest(unittest.TestCase):
+    def setUp(self):
+        self._temp = tempfile.TemporaryDirectory()
+        self.root = Path(self._temp.name)
+
+    def tearDown(self):
+        self._temp.cleanup()
+
+    def dune_csv(self, name: str, rows: list[dict]) -> Path:
+        return write_csv(self.root / name, DUNE_FIELDS, rows)
+
+    def test_nil_values_are_zero_and_times_are_utc(self):
+        path = self.dune_csv("ofac.csv", [
+            dict(address=ADDRESS_A, token="usdt", freeze_time="2023-10-19 20:37:35",
+                 gross_1d_raw="0", gross_7d_raw="<nil>", labeled_1d_raw="0", labeled_7d_raw="0",
+                 transfer_count="0"),
+        ])
+        rows = normalize_rows(path, "ofac_matched_starts")
+        self.assertEqual(rows[0]["freeze_time_utc"], "2023-10-19T20:37:35Z")
+        self.assertEqual(rows[0]["gross_7d_raw"], 0)
+        self.assertEqual(rows[0]["token"], "USDT")
+        self.assertEqual(rows[0]["address"], ADDRESS_A)
+
+    def test_import_reproduces_published_totals_and_writes_artifacts(self):
+        ofac = self.dune_csv("ofac.csv", [
+            dict(address=ADDRESS_A, token="USDT", freeze_time="2023-10-19 20:37:35", gross_1d_raw="0",
+                 gross_7d_raw="100000000", labeled_1d_raw="0", labeled_7d_raw="0", transfer_count="1"),
+            dict(address=ADDRESS_B, token="USDC", freeze_time="2023-11-01 00:00:00", gross_1d_raw="0",
+                 gross_7d_raw="3966679", labeled_1d_raw="0", labeled_7d_raw="0", transfer_count="1"),
+        ])
+        published = write_json(self.root / "ofac_summary.json", {
+            "rows": 2,
+            "totals": {"gross_1d_raw": {"raw": "0"}, "gross_7d_raw": {"raw": "103966679"},
+                       "labeled_1d_raw": {"raw": "0"}, "labeled_7d_raw": {"raw": "0"}},
+            "labeled_share_1d": None, "labeled_share_7d": "0",
+        })
+        cluster = self.dune_csv("cluster.csv", [
+            dict(address="0x28c6c06298d514db089934071355e5743bf21d60", token="USDT",
+                 freeze_time="2026-10-29 22:06:23", gross_1d_raw="500000000000", gross_7d_raw="500000000000",
+                 labeled_1d_raw="100000000000", labeled_7d_raw="100000000000", transfer_count="11"),
+            dict(address=ADDRESS_C, token="USDT", freeze_time="2026-10-29 21:01:35", gross_1d_raw="0",
+                 gross_7d_raw="0", labeled_1d_raw="0", labeled_7d_raw="0", transfer_count="0"),
+        ])
+        published_cluster = write_json(self.root / "cluster_summary.json", {
+            "gross_1d_raw": {"raw": "500000000000"}, "gross_7d_raw": {"raw": "500000000000"},
+            "labeled_1d_raw": {"raw": "100000000000"}, "labeled_7d_raw": {"raw": "100000000000"},
+            "labeled_share_1d": "0.2", "labeled_share_7d": "0.2",
+            "excluding_0x28c6": {"gross_1d_raw": {"raw": "0"}, "gross_7d_raw": {"raw": "0"},
+                                 "labeled_1d_raw": {"raw": "0"}, "labeled_7d_raw": {"raw": "0"}},
+        })
+        output = self.root / "out/exchange_outflows.csv"
+        summary = import_outflows(ofac, published, cluster, published_cluster, output,
+                                  cluster_execution="01TESTCLUSTER")
+        self.assertTrue(output.is_file())
+        self.assertEqual(summary["cohorts"]["ofac_matched_starts"]["events"], 2)
+        self.assertEqual(summary["cohorts"]["ofac_matched_starts"]["windows"]["7d"]["gross_token"], "103.966679")
+        exclusion = summary["cohorts"]["oct29_2026_cluster"]["excluding_hot_wallet"]
+        self.assertEqual(exclusion["events"], 1)
+        self.assertEqual(exclusion["windows"]["1d"]["gross_token"], "0")
+        self.assertEqual(summary["executions"]["cluster"], "01TESTCLUSTER")
+        self.assertEqual(len(summary["output_sha256"]), 64)
+
+    def test_published_total_mismatch_aborts_the_import(self):
+        ofac = self.dune_csv("ofac.csv", [
+            dict(address=ADDRESS_A, token="USDT", freeze_time="2023-10-19 20:37:35", gross_1d_raw="0",
+                 gross_7d_raw="100000000", labeled_1d_raw="0", labeled_7d_raw="0", transfer_count="1"),
+        ])
+        published = write_json(self.root / "ofac_summary.json", {
+            "rows": 1, "totals": {"gross_7d_raw": {"raw": "999999999"}},
+        })
+        cluster = self.dune_csv("cluster.csv", [
+            dict(address=ADDRESS_C, token="USDT", freeze_time="2026-10-29 21:01:35", gross_1d_raw="0",
+                 gross_7d_raw="0", labeled_1d_raw="0", labeled_7d_raw="0", transfer_count="0"),
+        ])
+        published_cluster = write_json(self.root / "cluster_summary.json",
+                                       {"gross_1d_raw": {"raw": "0"}, "gross_7d_raw": {"raw": "0"}})
+        with self.assertRaisesRegex(ValueError, "does not reproduce the published Dune totals"):
+            import_outflows(ofac, published, cluster, published_cluster, self.root / "out.csv")
+
+    def test_zero_gross_share_is_null(self):
+        self.assertIsNone(share_str(0, 0))
+        self.assertEqual(share_str(50, 200), "0.25")
+
+
+class DashboardContractTest(unittest.TestCase):
+    def test_overview_exposes_expansion_block(self):
+        from dashboard import overview
+
+        view = overview({}, 120)
+        self.assertIn("expansion", view)
+        expansion = view["expansion"]
+        self.assertIsNotNone(expansion)
+        self.assertEqual(expansion["schema_version"], expansion_overview.SCHEMA_VERSION)
+        self.assertIn("chains", expansion)
+        self.assertIn("warnings", expansion)
+
+
+if __name__ == "__main__":
+    unittest.main()

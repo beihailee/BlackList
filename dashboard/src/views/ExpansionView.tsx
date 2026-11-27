@@ -1,0 +1,552 @@
+import { useState } from "react"
+import { ArrowDownToLine, CircleAlert, FileText } from "lucide-react"
+import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
+import { formatNumber, utc, type Expansion, type ExpansionChain, type Overview } from "@/data"
+import { LiquidSegment } from "../components/LiquidControls"
+
+const amountFmt = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 })
+const tokenFmt = (value?: string | null) => (value == null || value === "" ? "—" : amountFmt.format(Number(value)))
+const pctFmt = (value?: string | null) => (value == null || value === "" ? "—" : `${(Number(value) * 100).toFixed(2)}%`)
+const shortAddr = (addr: string) => (addr.length > 12 ? `${addr.slice(0, 6)}…${addr.slice(-4)}` : addr)
+
+const CHAIN_META: Record<"base" | "arbitrum", { label: string; color: string; hex: string }> = {
+  base: { label: "Base", color: "var(--eth)", hex: "#2449c8" },
+  arbitrum: { label: "Arbitrum", color: "var(--usdc)", hex: "#0a6782" },
+}
+
+const tooltipStyle = {
+  contentStyle: {
+    background: "var(--surface)",
+    border: "1px solid var(--rule-strong)",
+    borderRadius: 10,
+    color: "var(--ink)",
+    boxShadow: "var(--shadow-lg)",
+    fontSize: 12,
+    padding: "10px 12px",
+  },
+  labelStyle: { color: "var(--ink)", fontWeight: 600, marginBottom: 4 },
+  cursor: { fill: "var(--surface-hover)" },
+}
+
+function IntegrityPill({ chain }: { chain: ExpansionChain }) {
+  const { events_sha256_match, balances_sha256_match } = chain.integrity
+  const flags = [events_sha256_match, balances_sha256_match].filter((v) => v != null)
+  if (flags.length === 0) return <span className="pill-tag">未声明摘要</span>
+  const ok = flags.every(Boolean)
+  return (
+    <span className={`pill-tag ${ok ? "ok" : "warn"}`}>
+      {ok ? "SHA-256 校验通过" : "SHA-256 不一致"}
+    </span>
+  )
+}
+
+function ChainFacts({ chain }: { chain: ExpansionChain }) {
+  const meta = CHAIN_META[chain.chain]
+  const cutoff = chain.cutoff
+  return (
+    <tr>
+      <td>
+        <strong>{meta.label}</strong> <span className="muted">{chain.token}</span>
+        <div className="muted mono" style={{ fontSize: "0.7rem" }}>{chain.contract ? shortAddr(chain.contract) : "—"}</div>
+      </td>
+      <td className="num">{formatNumber(chain.events)}</td>
+      <td className="num nowrap">{formatNumber(chain.freezing)} / {formatNumber(chain.unfreezing)}</td>
+      <td className="num">{formatNumber(chain.unique_addresses)}</td>
+      <td className="num nowrap">{formatNumber(chain.first_block)} → {formatNumber(chain.last_block)}</td>
+      <td className="num nowrap">{formatNumber(cutoff?.cutoff_block)}</td>
+      <td className="num">{formatNumber(cutoff?.addresses)}</td>
+      <td className="num nowrap">
+        {formatNumber(cutoff?.zero_balance)}
+        <span className="muted"> / {formatNumber(cutoff?.nonzero)}</span>
+      </td>
+      <td className="num nowrap"><strong>{tokenFmt(cutoff?.total_token)}</strong></td>
+      <td><IntegrityPill chain={chain} /></td>
+    </tr>
+  )
+}
+
+export function ExpansionView({ data, onSearchAddress }: { data: Overview; onSearchAddress: (addr: string) => void }) {
+  const [eventType, setEventType] = useState<"freezing" | "unfreezing">("freezing")
+  const expansion: Expansion | null = data.expansion
+  if (!expansion) {
+    return (
+      <div className="panel">
+        <div className="panel-body">
+          未加载到扩展数据层。请先运行 <code>python3 scripts/import_dune_exchange_outflows.py</code> 与
+          <code> python3 scripts/expansion_overview.py --write</code> 后刷新。
+        </div>
+      </div>
+    )
+  }
+
+  const base = expansion.chains.base
+  const arbitrum = expansion.chains.arbitrum
+  const totals = expansion.totals
+  const labels = expansion.exchange_labels
+  const outflows = expansion.outflows
+  const ofac = outflows?.cohorts.ofac_matched_starts
+  const cluster = outflows?.cohorts.oct29_2026_cluster
+  const clusterRest = cluster?.excluding_hot_wallet
+  const chainBlocks = [base, arbitrum].filter((c): c is ExpansionChain => Boolean(c))
+
+  const months = [...new Set(chainBlocks.flatMap((c) => c.monthly.map((p) => p.month)))].sort()
+  const chartRows = months.map((month) => ({
+    month,
+    base: base?.monthly.find((p) => p.month === month)?.[eventType] ?? 0,
+    arbitrum: arbitrum?.monthly.find((p) => p.month === month)?.[eventType] ?? 0,
+  }))
+  const baseTotal = chartRows.reduce((sum, row) => sum + row.base, 0)
+  const arbitrumTotal = chartRows.reduce((sum, row) => sum + row.arbitrum, 0)
+  const zeroShare = totals.cutoff_addresses > 0 ? totals.cutoff_zero_balance / totals.cutoff_addresses : 0
+  const presentSources = expansion.sources.filter((s) => s.present).length
+
+  return (
+    <div className="stack-lg">
+      <header className="view-header">
+        <div>
+          <h1>链上扩展：Base / Arbitrum USDC 与交易所标签</h1>
+          <p>
+            2026-11 扩展层：Dune 导入的 Base / Arbitrum USDC 黑名单事件、2026-10-01 截止余额、
+            交易所热钱包标签覆盖与冻结前定向流出。与固定研究快照分离，缺失文件时按块降级而不是隐藏。
+          </p>
+        </div>
+        <div className="view-actions">
+          <a className="btn-outline" href="/docs/expansion-dashboard.md" target="_blank" rel="noreferrer">
+            <FileText size={14} aria-hidden />口径与数据契约
+          </a>
+          <a className="btn-outline" href="/base-events.csv" download><ArrowDownToLine size={14} aria-hidden />Base 事件</a>
+          <a className="btn-outline" href="/arbitrum-events.csv" download><ArrowDownToLine size={14} aria-hidden />Arbitrum 事件</a>
+          <a className="btn-outline" href="/exchange-outflows.csv" download><ArrowDownToLine size={14} aria-hidden />流出逐笔</a>
+        </div>
+      </header>
+
+      {expansion.warnings.length > 0 && (
+        <section className="panel">
+          <div className="panel-head">
+            <div>
+              <h2>离线降级提示</h2>
+              <p>以下数据块缺失或与声明摘要不一致，相应区块按空值渲染，不补造数字。</p>
+            </div>
+            <span className="pill-tag warn">{expansion.warnings.length} 项</span>
+          </div>
+          <div className="panel-body">
+            <div className="kv-list">
+              {expansion.warnings.map((warning) => (
+                <div className="kv-row" key={warning}>
+                  <span><CircleAlert size={13} aria-hidden /> {warning}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
+      <section className="metric-strip" aria-label="扩展层核心指标">
+        <div className="metric-cell">
+          <span className="metric-label">Base + Arbitrum 黑名单事件</span>
+          <span className="metric-value">{formatNumber(totals.events)}<span className="metric-unit">条</span></span>
+          <span className="metric-sub">加黑 {formatNumber(totals.freezing)} · 移除 {formatNumber(totals.unfreezing)}</span>
+        </div>
+        <div className="metric-cell">
+          <span className="metric-label">2026-10-01 截止仍冻结地址</span>
+          <span className="metric-value">{formatNumber(totals.cutoff_addresses)}<span className="metric-unit">个</span></span>
+          <span className="metric-sub">零余额 {formatNumber(totals.cutoff_zero_balance)}（{(zeroShare * 100).toFixed(1)}%）</span>
+        </div>
+        <div className="metric-cell">
+          <span className="metric-label">截止余额合计</span>
+          <span className="metric-value">{tokenFmt(totals.cutoff_total_token)}<span className="metric-unit">USDC</span></span>
+          <span className="metric-sub">仅 {formatNumber(totals.cutoff_nonzero)} 个地址非零</span>
+        </div>
+        <div className="metric-cell">
+          <span className="metric-label">带日期交易所标签</span>
+          <span className="metric-value">{formatNumber(labels?.labels)}<span className="metric-unit">条</span></span>
+          <span className="metric-sub">
+            {formatNumber(labels?.unique_addresses)} 个唯一地址 · {Object.keys(labels?.by_chain ?? {}).length} 条链
+          </span>
+        </div>
+      </section>
+
+      <section className="panel">
+        <div className="panel-head">
+          <div>
+            <h2>Base / Arbitrum USDC 事件与截止状态</h2>
+            <p>Dune 导入的 Blacklisted / UnBlacklisted 日志；截止余额来自 Alchemy 归档端点 eth_call。</p>
+          </div>
+          <div className="view-actions">
+            <a className="btn-outline" href="/base-cutoff-balances.csv" download>Base 截止余额</a>
+            <a className="btn-outline" href="/arbitrum-cutoff-balances.csv" download>Arbitrum 截止余额</a>
+          </div>
+        </div>
+        <div className="panel-body">
+          <div className="table-wrap">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>链 / 代币</th>
+                  <th className="num">事件</th>
+                  <th className="num">加黑 / 移除</th>
+                  <th className="num">唯一地址</th>
+                  <th className="num">区块范围</th>
+                  <th className="num">截止块</th>
+                  <th className="num">地址</th>
+                  <th className="num">零 / 非零</th>
+                  <th className="num">余额合计</th>
+                  <th>完整性</th>
+                </tr>
+              </thead>
+              <tbody>
+                {chainBlocks.map((chain) => <ChainFacts key={chain.chain} chain={chain} />)}
+              </tbody>
+            </table>
+          </div>
+          <p className="footnote">
+            事件窗口截至 2026-09-30；截止余额是 <strong>D2 类口径</strong>（截止时仍被冻结），不能与 Ethereum 冻结瞬间 D1
+            直接相加。状态只由 2024 起的事件序列重建，观察期开始前已冻结且窗口内无事件的地址不在表内。
+          </p>
+        </div>
+      </section>
+
+      <section className="panel">
+        <div className="panel-head">
+          <div>
+            <h2>月度事件走势</h2>
+            <p>两条 L2 的 USDC 黑名单事件按月聚合，零事件月份补齐为 0</p>
+          </div>
+          <div className="view-actions">
+            <LiquidSegment
+              ariaLabel="事件类型"
+              value={eventType}
+              onChange={setEventType}
+              options={[{ id: "freezing", label: "加黑" }, { id: "unfreezing", label: "移除" }]}
+            />
+          </div>
+        </div>
+        <div className="panel-body">
+          <div className="chart-legend-bar">
+            <span className="chart-legend-item">
+              <i style={{ background: CHAIN_META.base.color }} />
+              Base <strong className="tabular">{formatNumber(baseTotal)}</strong>
+            </span>
+            <span className="chart-legend-item">
+              <i style={{ background: CHAIN_META.arbitrum.color }} />
+              Arbitrum <strong className="tabular">{formatNumber(arbitrumTotal)}</strong>
+            </span>
+          </div>
+          <div style={{ width: "100%", height: 264 }}>
+            <ResponsiveContainer>
+              <BarChart data={chartRows} margin={{ top: 8, right: 8, left: 0, bottom: 0 }} barGap={2}>
+                <CartesianGrid stroke="var(--rule)" strokeDasharray="3 3" vertical={false} />
+                <XAxis dataKey="month" tick={{ fill: "var(--ink-muted)", fontSize: 11 }} tickLine={false} axisLine={{ stroke: "var(--rule)" }} dy={4} />
+                <YAxis tick={{ fill: "var(--ink-muted)", fontSize: 11.5 }} tickLine={false} axisLine={false} width={40} />
+                <Tooltip {...tooltipStyle} />
+                <Bar isAnimationActive={false} dataKey="base" name="Base" fill={CHAIN_META.base.color} radius={[3, 3, 0, 0]} maxBarSize={16} />
+                <Bar isAnimationActive={false} dataKey="arbitrum" name="Arbitrum" fill={CHAIN_META.arbitrum.color} radius={[3, 3, 0, 0]} maxBarSize={16} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+      </section>
+
+      <div className="grid-2">
+        {chainBlocks.map((chain) => (
+          <section className="panel" key={`cutoff-${chain.chain}`}>
+            <div className="panel-head">
+              <div>
+                <h2>{CHAIN_META[chain.chain].label} 截止余额 Top {chain.cutoff?.top_addresses.length ?? 0}</h2>
+                <p className="mono" style={{ fontSize: "0.75rem" }}>
+                  截止 {utc(chain.cutoff?.cutoff_block_time_utc)} · 区块 #{formatNumber(chain.cutoff?.cutoff_block)}
+                </p>
+              </div>
+            </div>
+            <div className="panel-body">
+              <div className="table-wrap">
+                <table className="data-table compact">
+                  <thead>
+                    <tr>
+                      <th>地址</th>
+                      <th className="num">余额 (USDC)</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(chain.cutoff?.top_addresses ?? []).length === 0 && (
+                      <tr><td colSpan={2} className="muted">无可用截止余额</td></tr>
+                    )}
+                    {(chain.cutoff?.top_addresses ?? []).map((row) => (
+                      <tr key={row.address}>
+                        <td>
+                          <button type="button" className="inline-link-btn mono" onClick={() => onSearchAddress(row.address)}>
+                            {row.address}
+                          </button>
+                        </td>
+                        <td className="num"><strong>{tokenFmt(row.balance_token)}</strong></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <p className="footnote">
+                {formatNumber(chain.cutoff?.zero_balance)} / {formatNumber(chain.cutoff?.addresses)} 个截止时仍冻结地址余额为零；
+                合计 {tokenFmt(chain.cutoff?.total_token)} {chain.token}。
+              </p>
+            </div>
+          </section>
+        ))}
+      </div>
+
+      {labels && (
+        <div className="grid-2">
+          <section className="panel">
+            <div className="panel-head">
+              <div>
+                <h2>交易所热/冷钱包标签覆盖</h2>
+                <p>{formatNumber(labels.labels)} 条带日期标签，按实体与链分布</p>
+              </div>
+              <div className="view-actions">
+                <a className="btn-outline" href="/exchange-labels.csv" download><ArrowDownToLine size={14} aria-hidden />标签 CSV</a>
+              </div>
+            </div>
+            <div className="panel-body">
+              <div className="table-wrap">
+                <table className="data-table compact">
+                  <thead>
+                    <tr>
+                      <th>实体</th>
+                      <th className="num">标签</th>
+                      <th className="num">Ethereum</th>
+                      <th className="num">Base</th>
+                      <th className="num">Arbitrum</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {labels.entities.map((entity) => (
+                      <tr key={entity.entity}>
+                        <td>{entity.entity}</td>
+                        <td className="num"><strong>{formatNumber(entity.labels)}</strong></td>
+                        <td className="num">{formatNumber(entity.by_chain.ethereum)}</td>
+                        <td className="num">{formatNumber(entity.by_chain.base)}</td>
+                        <td className="num">{formatNumber(entity.by_chain.arbitrum)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <p className="footnote">{labels.date_rule}</p>
+            </div>
+          </section>
+
+          <section className="panel">
+            <div className="panel-head">
+              <div>
+                <h2>冻结事件与交易所标签的重叠</h2>
+                <p>仅当标签日期严格早于事件日期才计入；同日标签按日粒度不可判定</p>
+              </div>
+            </div>
+            <div className="panel-body">
+              <div className="table-wrap">
+                <table className="data-table compact">
+                  <thead>
+                    <tr>
+                      <th>链</th>
+                      <th className="num">检查的加黑事件</th>
+                      <th className="num">重叠事件</th>
+                      <th className="num">重叠地址</th>
+                      <th>状态</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {Object.entries(labels.overlap).map(([chain, row]) => (
+                      <tr key={chain}>
+                        <td>{chain === "ethereum" ? "Ethereum" : CHAIN_META[chain as "base" | "arbitrum"]?.label ?? chain}</td>
+                        <td className="num">{formatNumber(row.checked_events)}</td>
+                        <td className="num"><strong>{row.freezing_events == null ? "—" : formatNumber(row.freezing_events)}</strong></td>
+                        <td className="num">{row.addresses == null ? "—" : formatNumber(row.addresses)}</td>
+                        <td>
+                          <span className={`pill-tag ${row.status === "computed" ? "ok" : "warn"}`}>
+                            {row.status === "computed" ? "已计算" : "事件缺失"}
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <p className="footnote">
+                标签来源 {labels.source.path}，SHA-256{" "}
+                <span className="mono">{labels.source.sha256.slice(0, 16)}…</span>
+                {labels.source.sha256_matches === false ? "（与声明摘要不一致）" : "（与声明一致）"}；
+                唯一地址 {formatNumber(labels.unique_addresses)} 个（跨链去重）。
+              </p>
+            </div>
+          </section>
+        </div>
+      )}
+
+      {outflows && (ofac || cluster) && (
+        <section className="panel">
+          <div className="panel-head">
+            <div>
+              <h2>冻结前定向流出：OFAC 子集 vs 2026-10-29 集群</h2>
+              <p>
+                直接转出（tokens.transfers）到已标签交易所充值/热钱包地址的金额；窗口为冻结前 1 天与 7 天。
+              </p>
+            </div>
+            <div className="view-actions">
+              <a className="btn-outline" href="/docs/exchange-outflow.md" target="_blank" rel="noreferrer">
+                <FileText size={14} aria-hidden />方法与边界
+              </a>
+            </div>
+          </div>
+          <div className="panel-body">
+            <div className="table-wrap">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>对照组</th>
+                    <th className="num">事件 / 地址</th>
+                    <th className="num">1 天总流出</th>
+                    <th className="num">1 天流向交易所</th>
+                    <th className="num">1 天占比</th>
+                    <th className="num">7 天总流出</th>
+                    <th className="num">7 天流向交易所</th>
+                    <th className="num">7 天占比</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {ofac && (
+                    <tr>
+                      <td><strong>OFAC 匹配冻结起点</strong><div className="muted">USDT {formatNumber(ofac.tokens.USDT)} · USDC {formatNumber(ofac.tokens.USDC)}</div></td>
+                      <td className="num">{formatNumber(ofac.events)} / {formatNumber(ofac.addresses)}</td>
+                      <td className="num">{tokenFmt(ofac.windows["1d"].gross_token)}</td>
+                      <td className="num">{tokenFmt(ofac.windows["1d"].labeled_token)}</td>
+                      <td className="num">{pctFmt(ofac.windows["1d"].labeled_share)}</td>
+                      <td className="num">{tokenFmt(ofac.windows["7d"].gross_token)}</td>
+                      <td className="num">{tokenFmt(ofac.windows["7d"].labeled_token)}</td>
+                      <td className="num">{pctFmt(ofac.windows["7d"].labeled_share)}</td>
+                    </tr>
+                  )}
+                  {cluster && (
+                    <tr>
+                      <td><strong>2026-10-29 多地址集群</strong><div className="muted">公开诱因未知；含被冻结的交易所热钱包</div></td>
+                      <td className="num">{formatNumber(cluster.events)} / {formatNumber(cluster.addresses)}</td>
+                      <td className="num">{tokenFmt(cluster.windows["1d"].gross_token)}</td>
+                      <td className="num">{tokenFmt(cluster.windows["1d"].labeled_token)}</td>
+                      <td className="num"><strong>{pctFmt(cluster.windows["1d"].labeled_share)}</strong></td>
+                      <td className="num">{tokenFmt(cluster.windows["7d"].gross_token)}</td>
+                      <td className="num">{tokenFmt(cluster.windows["7d"].labeled_token)}</td>
+                      <td className="num"><strong>{pctFmt(cluster.windows["7d"].labeled_share)}</strong></td>
+                    </tr>
+                  )}
+                  {clusterRest && (
+                    <tr>
+                      <td><strong>集群 · 剔除 {clusterRest.entity} 热钱包</strong><div className="muted mono" style={{ fontSize: "0.7rem" }}>{shortAddr(clusterRest.address)}</div></td>
+                      <td className="num">{formatNumber(clusterRest.events)} / {formatNumber(clusterRest.addresses)}</td>
+                      <td className="num">{tokenFmt(clusterRest.windows["1d"].gross_token)}</td>
+                      <td className="num">{tokenFmt(clusterRest.windows["1d"].labeled_token)}</td>
+                      <td className="num">{pctFmt(clusterRest.windows["1d"].labeled_share)}</td>
+                      <td className="num">{tokenFmt(clusterRest.windows["7d"].gross_token)}</td>
+                      <td className="num">{tokenFmt(clusterRest.windows["7d"].labeled_token)}</td>
+                      <td className="num">{pctFmt(clusterRest.windows["7d"].labeled_share)}</td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="table-wrap" style={{ marginTop: 16 }}>
+              <table className="data-table compact">
+                <thead>
+                  <tr>
+                    <th>集群冻结事件（按 1 天流出降序）</th>
+                    <th>代币</th>
+                    <th className="num">冻结时间</th>
+                    <th className="num">1 天流出</th>
+                    <th className="num">1 天流向交易所</th>
+                    <th className="num">7 天流出</th>
+                    <th className="num">转出笔数</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(outflows.top_events.oct29_2026_cluster ?? []).map((row) => (
+                    <tr key={`${row.address}-${row.token}`}>
+                      <td>
+                        <button type="button" className="inline-link-btn mono" onClick={() => onSearchAddress(row.address)}>
+                          {shortAddr(row.address)}
+                        </button>
+                      </td>
+                      <td>{row.token}</td>
+                      <td className="num nowrap mono">{utc(row.freeze_time_utc)}</td>
+                      <td className="num">{tokenFmt(row.gross_1d_token)}</td>
+                      <td className="num">{tokenFmt(row.labeled_1d_token)}</td>
+                      <td className="num">{tokenFmt(row.gross_7d_token)}</td>
+                      <td className="num">{formatNumber(row.transfer_count)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <p className="footnote">
+              {ofac && `OFAC 子集：1 天窗口内有转出的起点 ${formatNumber(ofac.windows["1d"].events_with_outflow)} 个、7 天 ${formatNumber(ofac.windows["7d"].events_with_outflow)} 个，其中流向标签交易所 ${formatNumber(ofac.windows["7d"].events_with_labeled_outflow)} 个；`}
+              {cluster && `集群：1 天窗口内有转出的事件 ${formatNumber(cluster.windows["1d"].events_with_outflow)} / ${formatNumber(cluster.events)} 个；`}
+              {outflows.method?.scope as string}
+              。执行 ID：OFAC <span className="mono">{outflows.executions.ofac || "—"}</span>，集群{" "}
+              <span className="mono">{outflows.executions.cluster || "—"}</span>。
+              交易所热钱包转出可能包含内部归集/运营动作，不解释为用户行为；集群公开触发原因未知，结论仅作描述。
+            </p>
+          </div>
+        </section>
+      )}
+
+      {expansion.tracker_cross_check && (
+        <section className="panel">
+          <div className="panel-head">
+            <div>
+              <h2>BlockSec 追踪器快照对照</h2>
+              <p>固定快照用于外部交叉核对，仅含各追踪器最近 100 条，不能与本地全量事件数直接比较</p>
+            </div>
+          </div>
+          <div className="panel-body">
+            <div className="table-wrap">
+              <table className="data-table compact">
+                <thead>
+                  <tr>
+                    <th>快照</th>
+                    <th>抓取时间</th>
+                    <th className="num">返回行数</th>
+                    <th>按 chain_id 分布</th>
+                    <th className="num">冻结 / 解冻</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {expansion.tracker_cross_check.map((snapshot) => (
+                    <tr key={snapshot.source}>
+                      <td>{snapshot.source_name}</td>
+                      <td className="num nowrap mono">{utc(snapshot.retrieved_at_utc)}</td>
+                      <td className="num">{formatNumber(snapshot.rows)}</td>
+                      <td className="mono">
+                        {Object.entries(snapshot.by_chain_id).map(([id, count]) => `#${id}: ${count}`).join(" · ")}
+                      </td>
+                      <td className="num nowrap">
+                        {formatNumber(snapshot.by_event_type.freeze)} / {formatNumber(snapshot.by_event_type.unfreeze)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <p className="footnote">
+              快照原始文件 SHA-256 记录在 <span className="mono">data/observations/trackers/manifest.json</span>；
+              与本地事件的逐日对照见 <span className="mono">docs/dune-worklog.md</span>。
+            </p>
+          </div>
+        </section>
+      )}
+
+      <p className="footnote">
+        扩展层生成时间 {utc(expansion.generated_at_utc)}（schema <span className="mono">{expansion.schema_version}</span>）；
+        数据源 {presentSources} / {expansion.sources.length} 个文件就位。所有数字均从本地固定文件重算，
+        缺失文件按块降级为空值并列入上方提示，不做插值或补造。
+      </p>
+    </div>
+  )
+}

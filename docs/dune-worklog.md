@@ -72,3 +72,13 @@
 - 2026-10-29 集群 13 个起点：1 天总流出 5.901B、标签 1.013B（17.16%）；7 天 12.419B、标签 4.058B（32.67%）；剔除 Binance 热钱包后为 2.60% / 7.63%。
 
 详见 [exchange-outflow.md](exchange-outflow.md)。SQL 在 `docs/dune-sql/`，原始 CSV 在 `pj/dune/`（不提交）。
+
+## 7. 看板接入（2026-11-27）
+
+扩展层已并入本地看板，离线读取 `data/` 现有固定文件，不联网：
+
+- 新页面「链上扩展」：Base / Arbitrum 事件与月度走势、2026-10-01 截止余额 Top、交易所标签覆盖与冻结事件重叠、OFAC/cluster 冻结前定向流出（含剔除 Binance 热钱包口径）、BlockSec 快照对照。
+- `/api/overview` 新增 `expansion` 字段（schema `evm_expansion_overview.v1`），由 `scripts/expansion_overview.py` 组装（按文件 mtime 缓存，缺失文件按块降级并写 `warnings`）。
+- 新增下载端点：`/base-events.csv`、`/arbitrum-events.csv`、`/base-cutoff-balances.csv`、`/arbitrum-cutoff-balances.csv`、`/exchange-labels.csv`、`/exchange-outflows.csv`、`/expansion-overview.json`。
+- 新增导入器 `scripts/import_dune_exchange_outflows.py`：从逐事件行重算总额，必须与 Dune 导出摘要逐位一致，否则报错终止；`<nil>` 按 0 处理并记录规则。
+- 口径、降级与解释边界见 [expansion-dashboard.md](expansion-dashboard.md)；测试见 `tests/test_expansion_overview.py`（15 项，全部离线）。

@@ -1,0 +1,77 @@
+# 扩展层看板：Base / Arbitrum 事件、交易所标签、定向流出与截止余额
+
+本文件说明 2026-11 扩展层如何接入本地看板（`scripts/dashboard.py` + `dashboard/`），以及每块数据的口径、来源与降级规则。研究窗口、核心事件表与原有审计口径不变；扩展层是独立叠加层，任何结论都必须声明链、代币与窗口。
+
+## 1. 数据契约
+
+`GET /api/overview` 新增顶层字段 `expansion`（schema `evm_expansion_overview.v1`），由 `scripts/expansion_overview.py` 组装。结构：
+
+| 字段 | 内容 |
+| --- | --- |
+| `chains.base` / `chains.arbitrum` | 事件数、加黑/移除、唯一地址、区块与时间范围、月度序列、截止余额块、完整性校验、Dune execution id |
+| `totals` | 两条 L2 的事件/地址/截止余额合计（不含 Ethereum） |
+| `exchange_labels` | 带日期 CEX 标签的数量、按链/实体分布、与冻结事件的重叠、标签日期规则、文件摘要 |
+| `outflows` | OFAC 匹配起点与 2026-10-29 集群的 1 天/7 天流出、剔除热钱包口径、逐事件明细、执行 ID |
+| `tracker_cross_check` | BlockSec USDT/USDC 固定快照的 chain_id 分布（仅最近 100 条，不可与全量直接比较） |
+| `sources` | 每个输入文件的路径、是否存在、实际 SHA-256 |
+| `warnings` | 缺失文件或摘要不一致的可读提示 |
+
+新增静态下载端点：`/base-events.csv`、`/arbitrum-events.csv`、`/base-cutoff-balances.csv`、`/arbitrum-cutoff-balances.csv`、`/exchange-labels.csv`、`/exchange-outflows.csv`、`/expansion-overview.json`。
+
+## 2. 数据来源与生成顺序
+
+```bash
+# 1) Dune 标签（已有）→ data/raw/exchange_labels/
+python3 scripts/import_exchange_labels.py --input ../dune/cex_addresses.csv \
+  --source-name dune_cex_addresses_2026-11-27 --source-url https://dune.com/queries/9201728 \
+  --snapshot-sha256 <sha256> --basis added_date --output data/raw/exchange_labels/exchange_labels.csv
+
+# 2) 冻结前定向流出 → data/observations/expansion/exchange_outflows.{csv,summary.json}
+python3 scripts/import_dune_exchange_outflows.py \
+  --ofac-csv ../dune/ofac_exchange_outflow.csv \
+  --ofac-summary ../dune/ofac_exchange_outflow_summary.json \
+  --ofac-meta ../dune/ofac_exchange_outflow.meta.json \
+  --cluster-csv ../dune/20261029_cluster_exchange_outflow.csv \
+  --cluster-summary ../dune/20261029_cluster_exchange_outflow_summary.json \
+  --cluster-execution 01M8E8P9Q0DZPSCZ0NN3PP4FZV
+
+# 3) Base/Arbitrum 事件与截止余额（已有）
+python3 scripts/import_dune_evm_blacklist.py ...
+python3 scripts/collect_evm_cutoff_balances.py --chain base --workers 8
+python3 scripts/collect_evm_cutoff_balances.py --chain arbitrum --workers 8
+
+# 4) 组装并落盘扩展层快照（可选，看板默认内存重算）
+python3 scripts/expansion_overview.py --write --summary
+```
+
+看板请求时直接读取本地文件并在进程内重算（按文件 mtime 缓存），因此刷新页面即反映新的 `data/` 内容；`--write` 只是为离线复现与人工核对留一份固定快照 + manifest。
+
+## 3. 口径要点
+
+- **事件**：Dune `tokens.logs` 解码的 Base / Arbitrum USDC `Blacklisted` / `UnBlacklisted`，窗口 2024-01-01 → 2026-10-01；`freezing` 对应加黑日志，`unfreezing` 对应移除日志。USDC 无 `destruction` 事件，销毁不在本层。
+- **截止余额**：2026-10-01T00:00:00Z 之前最后一个区块（Base 52,011,726 / Arbitrum 510,496,863），只对事件序列重建后仍处 `blacklisted` 的地址调用 `balanceOf`。这是 **D2 类口径**（截止时余额），不是冻结瞬间 D1，不能与 Ethereum D1 相加。
+- **标签重叠**：仅当 `label_date` 严格早于事件 UTC 日期才计入；标签为日粒度，同日不可判定。Ethereum 的重叠需要本地 Ethereum 事件文件（`data/observations/ethereum-study/ethereum-logs.json`），缺失时该链状态标 `events_unavailable`，不填 0 冒充分析结果。
+- **定向流出**：只统计 `from = 冻结地址` 的直接转出且对手方已被标签为交易所充值/热钱包地址；不含经中间地址或合约的间接路径。`block_time` 只到秒，无法区分同一秒内转账与冻结的先后。
+- **集群剔除口径**：2026-10-29 集群中 `0x28c6…1d60`（Binance 热钱包）自身被冻结两次（USDT/USDC），其冻结前转出属交易所运营/归集流量，单独剔除后报告；其余 11 个事件的 1 天标签占比 2.60%、7 天 7.63%。
+
+## 4. 降级与完整性
+
+- 任一文件缺失：对应区块返回 `null`（或该链留空），并在 `warnings` 中给出可读原因；看板顶部显示「离线降级提示」，不插值、不补造。
+- 摘要校验：`events.csv`、`cutoff_balances.csv`、`exchange_labels.csv`、`exchange_outflows.summary.json` 的实际 SHA-256 与各自摘要中的声明值比对，不一致时 `integrity.*_match = false` 并在看板标红。
+- 导入器（`import_dune_exchange_outflows.py`）会从逐事件行重算总额，并要求与 Dune 导出摘要**逐位一致**；不一致直接报错终止，避免看板展示与记录 execution id 脱节的数字。`<nil>` 表示窗口内无匹配转账，按 0 处理并在输出中记录该规则。
+
+## 5. 解释边界
+
+- 交易所热钱包转出可能包含内部归集、提现运营动作，不能等同"用户把资金转进交易所"。
+- 2026-10-29 集群的公开触发原因未知；相关结论只做描述，不推断规避行为或执法有效性。
+- Base / Arbitrum 事件来自单次 Dune 导出，未做第二轮独立端点复核；与 Ethereum 归档基线（双源最终性核验）的可信度不同。
+- 标签只覆盖 CEX 热/冷钱包与充值地址，不含 DEX、跨链桥、OTC 柜台等其他出口。
+
+## 6. 验证
+
+```bash
+python3 -m unittest discover -s tests    # 含扩展层与流出导入的离线测试
+python3 scripts/expansion_overview.py --summary
+```
+
+测试覆盖：月度序列补零、截止余额合计与逐地址行一致性、标签同日不匹配、缺失文件降级、摘要不一致告警、导入器对 Dune 摘要的强制校验。

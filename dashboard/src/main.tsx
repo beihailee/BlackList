@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react"
 import { createRoot } from "react-dom/client"
 import {
-  Activity, ArrowDownToLine, BarChart3, CircleAlert, FileText, GitCompareArrows, Layers3, Menu, Moon, RefreshCw, Search, Sun, X,
+  Activity, ArrowDownToLine, BarChart3, CircleAlert, FileText, GitCompareArrows, Layers3, Menu, Moon, Network, RefreshCw,
+  Search, Sun, X,
 } from "lucide-react"
 import { chains, type Overview } from "@/data"
 import { GlassStage } from "./components/LiquidControls"
 import { OverviewView, type ViewId } from "./views/OverviewView"
 import { CrossChainView } from "./views/CrossChainView"
+import { ExpansionView } from "./views/ExpansionView"
 import { DeepDivesView, type DeepDiveTab } from "./views/DeepDivesView"
 import { ExplorerView } from "./views/ExplorerView"
 import { LiveAuditView } from "./views/LiveAuditView"
@@ -15,6 +17,7 @@ import "./observatory.css"
 const NAV_ITEMS: { id: ViewId; label: string; icon: typeof BarChart3 }[] = [
   { id: "overview", label: "总览", icon: BarChart3 },
   { id: "cross-chain", label: "跨链对比", icon: GitCompareArrows },
+  { id: "expansion", label: "链上扩展", icon: Network },
   { id: "deep-dives", label: "深度实证", icon: Layers3 },
   { id: "explorer", label: "地址检索", icon: Search },
   { id: "live-audit", label: "实时与审计", icon: Activity },
@@ -318,6 +321,7 @@ function App() {
                 <OverviewView data={data} onNavigate={navigate} onSearchAddress={openExplorerWith} />
               )}
               {view === "cross-chain" && <CrossChainView data={data} />}
+              {view === "expansion" && <ExpansionView data={data} onSearchAddress={openExplorerWith} />}
               {view === "deep-dives" && (
                 <DeepDivesView
                   data={data}

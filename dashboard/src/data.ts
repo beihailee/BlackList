@@ -108,6 +108,171 @@ export type ContractTargetsSummary = {
   }>
 }
 export type FeaturedAddress = { label: string; chain: Chain; address: string }
+
+export type ExpansionChainKey = "base" | "arbitrum"
+
+export type ExpansionMonthlyPoint = {
+  month: string
+  freezing: number
+  unfreezing: number
+  addresses: number
+}
+
+export type ExpansionCutoff = {
+  cutoff: string
+  cutoff_block: number | null
+  cutoff_block_time_utc: string
+  addresses: number
+  complete: number
+  zero_balance: number
+  nonzero: number
+  unavailable: number
+  total_token: string
+  total_matches_rows?: boolean
+  top_addresses: { address: string; balance_token: string }[]
+}
+
+export type ExpansionChain = {
+  chain: ExpansionChainKey
+  chain_id: number | null
+  token: string
+  decimals: number
+  contract: string
+  events: number
+  freezing: number
+  unfreezing: number
+  unique_addresses: number | null
+  first_block: number | null
+  last_block: number | null
+  first_time_utc: string | null
+  last_time_utc: string | null
+  monthly: ExpansionMonthlyPoint[]
+  cutoff: ExpansionCutoff | null
+  integrity: {
+    events_sha256_declared: string | null
+    events_sha256_actual: string | null
+    events_sha256_match: boolean | null
+    balances_sha256_declared: string | null
+    balances_sha256_actual: string | null
+    balances_sha256_match: boolean | null
+  }
+  source: { execution_id: string | null; query_url: string | null }
+}
+
+export type ExpansionLabelOverlap = {
+  status: "computed" | "events_unavailable"
+  checked_events: number
+  freezing_events: number | null
+  addresses: number | null
+}
+
+export type ExpansionLabels = {
+  labels: number
+  dated_labels: number
+  undated_labels: number
+  unique_addresses: number
+  unique_chain_addresses: number
+  by_chain: Record<string, number>
+  entities: { entity: string; labels: number; by_chain: Record<string, number> }[]
+  overlap: Record<string, ExpansionLabelOverlap>
+  date_rule: string
+  source: {
+    path: string
+    sha256: string
+    declared_sha256?: string | null
+    sha256_matches?: boolean | null
+    generated_at_utc?: string | null
+  }
+}
+
+export type ExpansionWindow = {
+  events: number
+  events_with_outflow: number
+  events_with_labeled_outflow: number
+  gross_raw: string
+  gross_token: string
+  labeled_raw: string
+  labeled_token: string
+  labeled_share: string | null
+}
+
+export type ExpansionOutflowCohort = {
+  label: string
+  events: number
+  addresses: number
+  tokens: Record<string, number>
+  windows: Record<"1d" | "7d", ExpansionWindow>
+  by_token?: Record<string, { events: number; windows: Record<"1d" | "7d", ExpansionWindow> }>
+  excluding_hot_wallet?: {
+    address: string
+    entity: string
+    reason: string
+    events: number
+    addresses: number
+    windows: Record<"1d" | "7d", ExpansionWindow>
+  }
+}
+
+export type ExpansionOutflowEvent = {
+  address: string
+  token: string
+  freeze_time_utc: string
+  gross_1d_token: string
+  gross_7d_token: string
+  labeled_1d_token: string
+  labeled_7d_token: string
+  transfer_count: number
+}
+
+export type ExpansionOutflows = {
+  schema_version: string
+  generated_at_utc: string | null
+  decimals: number
+  cohorts: Partial<Record<"ofac_matched_starts" | "oct29_2026_cluster", ExpansionOutflowCohort>>
+  hot_wallet: { address: string; entity: string; note: string } | null
+  method: Record<string, string | string[] | number[]>
+  executions: { ofac?: string; cluster?: string; ofac_sql_sha256?: string }
+  top_events: Partial<Record<"ofac_matched_starts" | "oct29_2026_cluster", ExpansionOutflowEvent[]>>
+  source: {
+    path: string
+    sha256: string
+    csv_sha256?: string | null
+    declared_csv_sha256?: string | null
+    csv_sha256_matches?: boolean | null
+  }
+}
+
+export type ExpansionTrackerSnapshot = {
+  source: string
+  source_name: string
+  retrieved_at_utc: string
+  url: string
+  rows: number | null
+  by_chain_id: Record<string, number>
+  by_event_type: Record<string, number>
+  raw_sha256: string
+}
+
+export type Expansion = {
+  schema_version: string
+  generated_at_utc: string
+  chains: Record<ExpansionChainKey, ExpansionChain | null>
+  totals: {
+    chains_present: string[]
+    events: number
+    freezing: number
+    unfreezing: number
+    cutoff_addresses: number
+    cutoff_zero_balance: number
+    cutoff_nonzero: number
+    cutoff_total_token?: string
+  }
+  exchange_labels: ExpansionLabels | null
+  outflows: ExpansionOutflows | null
+  tracker_cross_check: ExpansionTrackerSnapshot[] | null
+  warnings: string[]
+  sources: { path: string; present: boolean; sha256: string | null }[]
+}
 export type HighImpactCohort = {
   events: number
   balance_at_freeze_total_token: string
@@ -276,6 +441,7 @@ export type Overview = {
   cluster_tracker_audit: ClusterTrackerAudit | null
   court_filings: CourtFilingRow[]
   featured_addresses: FeaturedAddress[]
+  expansion: Expansion | null
   lambda_summary: LambdaSummary | null
   interval_seconds: number
   study: {

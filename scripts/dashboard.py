@@ -13,6 +13,7 @@ import webbrowser
 from urllib.parse import parse_qs, urlsplit
 
 from build_study import OBSERVATIONS, build
+from expansion_overview import build as build_expansion
 from merge_live_archive import MERGED_FIELDS, build_merged
 from recon.explorer import featured_addresses, lookup_query
 from recon.observation import ROOT, json_file, utc_now
@@ -76,6 +77,23 @@ STATIC = {
     "/rolling-checkpoint.json": (
         "data/observations/archive/rolling_checkpoint.json", "application/json; charset=utf-8"
     ),
+    "/expansion-overview.json": (
+        "data/observations/expansion/overview.json", "application/json; charset=utf-8"
+    ),
+    "/base-events.csv": ("data/observations/base/events.csv", "text/csv; charset=utf-8"),
+    "/arbitrum-events.csv": ("data/observations/arbitrum/events.csv", "text/csv; charset=utf-8"),
+    "/base-cutoff-balances.csv": ("data/observations/base/cutoff_balances.csv", "text/csv; charset=utf-8"),
+    "/arbitrum-cutoff-balances.csv": ("data/observations/arbitrum/cutoff_balances.csv", "text/csv; charset=utf-8"),
+    "/exchange-labels.csv": ("data/raw/exchange_labels/exchange_labels.csv", "text/csv; charset=utf-8"),
+    "/exchange-outflows.csv": (
+        "data/observations/expansion/exchange_outflows.csv", "text/csv; charset=utf-8"
+    ),
+    "/docs/expansion-dashboard.md": ("docs/expansion-dashboard.md", "text/plain; charset=utf-8"),
+    "/docs/base-arbitrum-cutoff-balances.md": (
+        "docs/base-arbitrum-cutoff-balances.md", "text/plain; charset=utf-8"
+    ),
+    "/docs/exchange-outflow.md": ("docs/exchange-outflow.md", "text/plain; charset=utf-8"),
+    "/docs/dune-worklog.md": ("docs/dune-worklog.md", "text/plain; charset=utf-8"),
 }
 
 for document in ("study-scope.md", "definitions.md", "validation-table.md",
@@ -144,11 +162,24 @@ def load_archive_baseline():
     }
 
 
+EMPTY_COVERAGE = {"wallets": 0, "logs_scanned": 0, "matched_logs": 0, "matched_wallets": 0}
+
+
+def _study_data():
+    path = OBSERVATIONS / "comparison" / "study.json"
+    if path.is_file():
+        return json_file(path)
+    return {
+        "window_start": "", "window_end_exclusive": "", "history": [], "cases": [],
+        "binance_coverage": {"ethereum": dict(EMPTY_COVERAGE), "tron": dict(EMPTY_COVERAGE)},
+    }
+
+
 def overview(workers, interval):
     analysis = OBSERVATIONS / "review" / "analysis.json"
     aligned_path = OBSERVATIONS / "aligned-study" / "summary.json"
     aligned_data = json_file(aligned_path) if aligned_path.is_file() else None
-    study_data = json_file(OBSERVATIONS / "comparison" / "study.json")
+    study_data = _study_data()
     live = {
         chain: {
             "summary": json_file(path) if (path := OBSERVATIONS / directory / "summary.json").is_file() else None,
@@ -164,6 +195,10 @@ def overview(workers, interval):
     cluster_tracker_path = ext_dir / "wallet_cluster_and_tracker_audit.json"
     court_filings_path = ext_dir / "court_filings_and_disclosures.csv"
     rolling = build_merged(write=False)["checkpoint"]
+    try:
+        expansion = build_expansion()
+    except (OSError, ValueError):
+        expansion = None
     live_delta = rolling["live_events_merged"]
     return {
         "served_at": utc_now(), "interval_seconds": interval,
@@ -177,6 +212,7 @@ def overview(workers, interval):
         "contract_targets": json_file(contract_targets_path) if contract_targets_path.is_file() else None,
         "cluster_tracker_audit": json_file(cluster_tracker_path) if cluster_tracker_path.is_file() else None,
         "court_filings": _read_csv_rows(court_filings_path),
+        "expansion": expansion,
         "featured_addresses": featured_addresses(),
         "lambda_summary": {
             "aligned_events": aligned_data["events"] if aligned_data else 0,

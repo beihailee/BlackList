@@ -1,0 +1,523 @@
+#!/usr/bin/env python3
+"""Assemble the offline "expansion" overlay for the local research dashboard.
+
+The pinned study (`data/observations/{review,comparison,aligned-study}`) answers the
+Ethereum/TRON questions. This overlay adds the 2026-11 expansion evidence without
+touching that contract:
+
+* Base / Arbitrum USDC blacklist events (Dune import) with monthly series;
+* 2026-10-01 cutoff balances for the addresses still frozen at the cutoff;
+* dated CEX wallet-label coverage and its overlap with freeze events;
+* OFAC-matched and 2026-10-29-cluster pre-freeze exchange outflows.
+
+Every artifact is optional. A missing file degrades that block to ``null`` and a
+human-readable warning instead of failing the request, so the dashboard keeps
+working in a fresh clone where ``data/`` is not shipped. Digests are recomputed
+from the files on disk and compared with the declared values, so a stale or
+swapped artifact shows up as an explicit integrity mismatch rather than a silent
+number change.
+
+Usage::
+
+    python3 scripts/expansion_overview.py --write      # data/observations/expansion/overview.json
+    python3 scripts/expansion_overview.py --summary    # compact console report
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+from collections import Counter, defaultdict
+from datetime import date, datetime, timezone
+from decimal import Decimal
+import hashlib
+import json
+from pathlib import Path
+
+from recon.observation import ROOT, utc_now, write_json
+
+SCHEMA_VERSION = "evm_expansion_overview.v1"
+CHAINS = ("base", "arbitrum")
+DEFAULT_DECIMALS = 6
+TOP_CUTOFF_ADDRESSES = 5
+TOP_LABEL_ENTITIES = 12
+RAW_LIMIT = 10
+
+SEC = {
+    "chain_config": Path("config/chains.json"),
+    "labels_csv": Path("data/raw/exchange_labels/exchange_labels.csv"),
+    "labels_summary": Path("data/raw/exchange_labels/exchange_labels.summary.json"),
+    "outflows_summary": Path("data/observations/expansion/exchange_outflows.summary.json"),
+    "outflows_csv": Path("data/observations/expansion/exchange_outflows.csv"),
+    "trackers_manifest": Path("data/observations/trackers/manifest.json"),
+    "ethereum_logs": Path("data/observations/ethereum-study/ethereum-logs.json"),
+}
+
+
+def _paths(chain: str) -> dict[str, Path]:
+    base = Path("data/observations") / chain
+    return {
+        "summary": base / "summary.json",
+        "events": base / "events.csv",
+        "manifest": base / "manifest.json",
+        "cutoff_summary": base / "cutoff_balances_summary.json",
+        "cutoff_csv": base / "cutoff_balances.csv",
+    }
+
+
+def sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def _json(path: Path):
+    if not path.is_file():
+        return None
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError:
+        return None
+
+
+def _rows(path: Path) -> list[dict]:
+    if not path.is_file():
+        return []
+    with path.open(encoding="utf-8-sig", newline="") as stream:
+        return list(csv.DictReader(stream))
+
+
+def token_str(raw: int, decimals: int = DEFAULT_DECIMALS) -> str:
+    return str(Decimal(raw) / (Decimal(10) ** decimals))
+
+
+def _event_date(value: str) -> date | None:
+    text = (value or "").strip()
+    if not text:
+        return None
+    try:
+        return datetime.fromisoformat(text.replace("Z", "+00:00")).date()
+    except ValueError:
+        return None
+
+
+def _months(first: str, last: str) -> list[str]:
+    """Inclusive month range ``2024-02`` .. ``2026-09``."""
+    start, stop = (datetime.strptime(m, "%Y-%m").date() for m in (first, last))
+    months, cursor = [], start
+    while cursor <= stop:
+        months.append(cursor.strftime("%Y-%m"))
+        cursor = date(cursor.year + (cursor.month == 12), 1 if cursor.month == 12 else cursor.month + 1, 1)
+    return months
+
+
+def monthly_series(events: list[dict]) -> list[dict]:
+    buckets: dict[str, Counter] = defaultdict(Counter)
+    addresses: dict[str, set] = defaultdict(set)
+    for row in events:
+        day = _event_date(row.get("block_time_utc", ""))
+        if day is None:
+            continue
+        month = day.strftime("%Y-%m")
+        buckets[month][row.get("event_type", "unknown")] += 1
+        if row.get("address"):
+            addresses[month].add(row["address"].lower())
+    if not buckets:
+        return []
+    return [
+        {
+            "month": month,
+            "freezing": buckets[month]["freezing"],
+            "unfreezing": buckets[month]["unfreezing"],
+            "addresses": len(addresses[month]),
+        }
+        for month in _months(min(buckets), max(buckets))
+    ]
+
+
+def cutoff_block(csv_rows: list[dict], declared: dict | None) -> dict | None:
+    """Summarize the cutoff balances, preferring the collector's own summary."""
+    if not csv_rows and not declared:
+        return None
+    balances = []
+    for row in csv_rows:
+        try:
+            raw = int(row.get("balance_raw") or 0)
+        except ValueError:
+            continue
+        balances.append({"address": (row.get("address") or "").lower(), "raw": raw,
+                         "status": (row.get("status") or "").strip()})
+    complete = [b for b in balances if b["status"] == "complete"]
+    nonzero = sorted((b for b in complete if b["raw"] > 0), key=lambda b: -b["raw"])
+    decimals = int((declared or {}).get("decimals", DEFAULT_DECIMALS) or DEFAULT_DECIMALS)
+    total_raw = sum(b["raw"] for b in complete)
+    block = {
+        "cutoff": (declared or {}).get("cutoff", ""),
+        "cutoff_block": (declared or {}).get("cutoff_block"),
+        "cutoff_block_time_utc": (declared or {}).get("cutoff_block_time_utc", ""),
+        "addresses": (declared or {}).get("addresses", len(balances)),
+        "complete": (declared or {}).get("complete", len(complete)),
+        "zero_balance": (declared or {}).get("zero_balance", sum(1 for b in complete if b["raw"] == 0)),
+        "unavailable": (declared or {}).get("unavailable", len(balances) - len(complete)),
+        "nonzero": len(nonzero),
+        "total_token": (declared or {}).get("total_token") or token_str(total_raw, decimals),
+        "top_addresses": [
+            {"address": b["address"], "balance_token": token_str(b["raw"], decimals)} for b in nonzero[:TOP_CUTOFF_ADDRESSES]
+        ],
+    }
+    declared_total = (declared or {}).get("total_token")
+    if declared_total is not None and balances:
+        block["total_matches_rows"] = (Decimal(str(declared_total)) - Decimal(total_raw) / (Decimal(10) ** decimals)).copy_abs() < Decimal("1e-9")
+    return block
+
+
+def chain_block(root: Path, chain: str, config: dict) -> dict:
+    paths = {name: root / path for name, path in _paths(chain).items()}
+    summary = _json(paths["summary"]) or {}
+    manifest = _json(paths["manifest"]) or {}
+    cutoff_summary = _json(paths["cutoff_summary"]) or {}
+    events = _rows(paths["events"])
+    balances = _rows(paths["cutoff_csv"])
+    settings = config.get(chain, {})
+    freezing = summary.get("event_counts", {}).get("freezing")
+    unfreezing = summary.get("event_counts", {}).get("unfreezing")
+    if freezing is None or unfreezing is None:
+        counts = Counter(row.get("event_type", "") for row in events)
+        freezing = counts.get("freezing", 0)
+        unfreezing = counts.get("unfreezing", 0)
+    declared_events_sha = cutoff_summary.get("events_sha256") or manifest.get("events_sha256")
+    actual_events_sha = sha256(paths["events"]) if events else None
+    declared_balances_sha = cutoff_summary.get("balances_sha256")
+    actual_balances_sha = sha256(paths["cutoff_csv"]) if balances else None
+    return {
+        "chain": chain,
+        "chain_id": summary.get("chain_id", settings.get("chain_id")),
+        "token": summary.get("token", settings.get("token", "USDC")),
+        "decimals": int(settings.get("decimals", DEFAULT_DECIMALS)),
+        "contract": summary.get("contract", settings.get("contract", "")),
+        "events": summary.get("events", len(events)),
+        "freezing": freezing,
+        "unfreezing": unfreezing,
+        "unique_addresses": summary.get("unique_addresses"),
+        "first_block": summary.get("first_block"),
+        "last_block": summary.get("last_block"),
+        "first_time_utc": summary.get("first_time_utc"),
+        "last_time_utc": summary.get("last_time_utc"),
+        "monthly": monthly_series(events),
+        "cutoff": cutoff_block(balances, cutoff_summary or None),
+        "integrity": {
+            "events_sha256_declared": declared_events_sha,
+            "events_sha256_actual": actual_events_sha,
+            "events_sha256_match": None if not (declared_events_sha and actual_events_sha)
+            else declared_events_sha == actual_events_sha,
+            "balances_sha256_declared": declared_balances_sha,
+            "balances_sha256_actual": actual_balances_sha,
+            "balances_sha256_match": None if not (declared_balances_sha and actual_balances_sha)
+            else declared_balances_sha == actual_balances_sha,
+        },
+        "source": {
+            "execution_id": ((manifest.get("source") or {}).get("execution_id") or cutoff_summary.get("execution_id")),
+            "query_url": (manifest.get("source") or {}).get("url"),
+        },
+    }
+
+
+def _ethereum_logs(root: Path) -> list[dict]:
+    """Optional Ethereum log list, used only to widen the label-overlap check."""
+    data = _json(root / SEC["ethereum_logs"])
+    if not isinstance(data, list):
+        return []
+    rows = []
+    for item in data:
+        if not isinstance(item, dict) or "address" not in item:
+            continue
+        stamp = item.get("block_time_utc") or ""
+        if not stamp and item.get("block_timestamp"):
+            try:
+                stamp = datetime.fromtimestamp(int(item["block_timestamp"]), timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+            except (TypeError, ValueError, OSError):
+                stamp = ""
+        rows.append({"chain": "ethereum", "address": str(item["address"]).lower(),
+                     "block_time_utc": stamp, "event_type": item.get("event_type", "freezing")})
+    return rows
+
+
+def exchange_labels_block(root: Path, events_by_chain: dict[str, list[dict]]) -> dict | None:
+    path = root / SEC["labels_csv"]
+    rows = _rows(path)
+    declared = _json(root / SEC["labels_summary"]) or {}
+    if not rows:
+        return None
+    labels: dict[str, dict[str, dict]] = defaultdict(dict)
+    entities: Counter = Counter()
+    entity_chains: dict[str, Counter] = defaultdict(Counter)
+    for row in rows:
+        chain = (row.get("chain") or "").strip().lower()
+        addr = (row.get("address") or "").strip().lower()
+        if not chain or not addr:
+            continue
+        entities[row.get("entity") or "unknown"] += 1
+        entity_chains[row.get("entity") or "unknown"][chain] += 1
+        labels[chain].setdefault(addr, {})["label_date"] = (row.get("label_date") or "").strip()
+    overlap = {}
+    for chain in ("ethereum", *CHAINS):
+        chain_events = events_by_chain.get(chain, [])
+        freeze_rows = [row for row in chain_events if (row.get("event_type") or "freezing") == "freezing"]
+        if not freeze_rows:
+            overlap[chain] = {"status": "events_unavailable", "checked_events": 0,
+                              "freezing_events": None, "addresses": None}
+            continue
+        hits, hit_addresses = 0, set()
+        catalog = labels.get(chain, {})
+        for row in freeze_rows:
+            addr = (row.get("address") or "").lower()
+            known = catalog.get(addr)
+            if not known:
+                continue
+            label_date = _event_date(known.get("label_date", ""))
+            event_date = _event_date(row.get("block_time_utc", ""))
+            if label_date is None or event_date is None:
+                continue
+            if label_date < event_date:
+                hits += 1
+                hit_addresses.add(addr)
+        overlap[chain] = {"status": "computed", "checked_events": len(freeze_rows),
+                          "freezing_events": hits, "addresses": len(hit_addresses)}
+    top = [
+        {"entity": entity, "labels": count, "by_chain": dict(entity_chains[entity])}
+        for entity, count in entities.most_common(TOP_LABEL_ENTITIES)
+    ]
+    actual_sha = sha256(path)
+    return {
+        "labels": declared.get("labels", len(rows)),
+        "dated_labels": declared.get("dated_labels", sum(1 for r in rows if (r.get("label_date") or "").strip())),
+        "undated_labels": declared.get("undated_labels", sum(1 for r in rows if not (r.get("label_date") or "").strip())),
+        "unique_addresses": len({addr for catalog in labels.values() for addr in catalog}),
+        "unique_chain_addresses": len({(chain, addr) for chain, catalog in labels.items() for addr in catalog}),
+        "by_chain": declared.get("by_chain") or {chain: len(catalog) for chain, catalog in labels.items()},
+        "entities": top,
+        "overlap": overlap,
+        "date_rule": declared.get("date_rule", "only label_date < event_date participates in the dated main analysis"),
+        "source": {
+            "path": str(SEC["labels_csv"]),
+            "sha256": actual_sha,
+            "declared_sha256": declared.get("output_sha256"),
+            "sha256_matches": None if not declared.get("output_sha256") else declared["output_sha256"] == actual_sha,
+            "generated_at_utc": declared.get("generated_at_utc"),
+        },
+    }
+
+
+def _ranking(rows: list[dict], field: str, limit: int, *, positive_only: bool = True) -> list[dict]:
+    def value(row: dict) -> int:
+        try:
+            return int(row.get(field) or 0)
+        except ValueError:
+            return 0
+
+    ranked = sorted((row for row in rows if not positive_only or value(row) > 0), key=value, reverse=True)
+    return [
+        {
+            "address": (row.get("address") or "").lower(),
+            "token": row.get("token", ""),
+            "freeze_time_utc": row.get("freeze_time_utc", ""),
+            "gross_1d_token": row.get("gross_1d_token", "0"),
+            "gross_7d_token": row.get("gross_7d_token", "0"),
+            "labeled_1d_token": row.get("labeled_1d_token", "0"),
+            "labeled_7d_token": row.get("labeled_7d_token", "0"),
+            "transfer_count": int(row.get("transfer_count") or 0),
+        }
+        for row in ranked[:limit]
+    ]
+
+
+def outflows_block(root: Path) -> dict | None:
+    summary_path = root / SEC["outflows_summary"]
+    summary = _json(summary_path)
+    if not summary:
+        return None
+    csv_path = root / SEC["outflows_csv"]
+    rows = _rows(csv_path)
+    by_cohort: dict[str, list[dict]] = defaultdict(list)
+    for row in rows:
+        by_cohort[row.get("cohort", "")].append(row)
+    return {
+        "schema_version": summary.get("schema_version", ""),
+        "generated_at_utc": summary.get("generated_at_utc"),
+        "decimals": summary.get("decimals", DEFAULT_DECIMALS),
+        "cohorts": summary.get("cohorts", {}),
+        "hot_wallet": summary.get("hot_wallet"),
+        "method": summary.get("method", {}),
+        "executions": summary.get("executions", {}),
+        "top_events": {
+            "ofac_matched_starts": _ranking(by_cohort.get("ofac_matched_starts", []), "gross_7d_raw", 5),
+            "oct29_2026_cluster": _ranking(
+                by_cohort.get("oct29_2026_cluster", []), "gross_1d_raw",
+                len(by_cohort.get("oct29_2026_cluster", [])), positive_only=False,
+            ),
+        },
+        "source": {
+            "path": str(SEC["outflows_summary"]),
+            "sha256": sha256(summary_path),
+            "csv_sha256": sha256(csv_path) if csv_path.is_file() else None,
+            "declared_csv_sha256": summary.get("output_sha256"),
+            "csv_sha256_matches": None if not (summary.get("output_sha256") and csv_path.is_file())
+            else summary["output_sha256"] == sha256(csv_path),
+        },
+    }
+
+
+def tracker_cross_check(root: Path) -> list[dict] | None:
+    manifest = _json(root / SEC["trackers_manifest"])
+    if not manifest:
+        return None
+    rows = []
+    for snapshot in manifest.get("snapshots", []):
+        summary = snapshot.get("summary") or {}
+        rows.append({
+            "source": snapshot.get("source", ""),
+            "source_name": snapshot.get("source_name", ""),
+            "retrieved_at_utc": snapshot.get("retrieved_at_utc", ""),
+            "url": snapshot.get("url", ""),
+            "rows": summary.get("rows"),
+            "by_chain_id": summary.get("by_chain_id", {}),
+            "by_event_type": summary.get("by_event_type", {}),
+            "raw_sha256": snapshot.get("raw_sha256", ""),
+        })
+    return rows or None
+
+
+def _watch_paths(root: Path) -> list[Path]:
+    paths = [root / path for path in SEC.values()]
+    for chain in CHAINS:
+        paths.extend(root / path for path in _paths(chain).values())
+    return paths
+
+
+_CACHE: dict[str, object] = {"key": None, "value": None}
+
+
+def _cache_key(root: Path) -> tuple:
+    key = []
+    for path in _watch_paths(root):
+        try:
+            stat = path.stat()
+        except OSError:
+            key.append((str(path), None))
+        else:
+            key.append((str(path), stat.st_mtime_ns, stat.st_size))
+    return tuple(key)
+
+
+def _totals(chains: dict[str, dict | None]) -> dict:
+    present = [block for block in chains.values() if block]
+    total = {
+        "chains_present": [block["chain"] for block in present],
+        "events": sum(block.get("events") or 0 for block in present),
+        "freezing": sum(block.get("freezing") or 0 for block in present),
+        "unfreezing": sum(block.get("unfreezing") or 0 for block in present),
+        "cutoff_addresses": sum((block.get("cutoff") or {}).get("addresses") or 0 for block in present),
+        "cutoff_zero_balance": sum((block.get("cutoff") or {}).get("zero_balance") or 0 for block in present),
+        "cutoff_nonzero": sum((block.get("cutoff") or {}).get("nonzero") or 0 for block in present),
+    }
+    if present:
+        total["cutoff_total_token"] = str(
+            sum((Decimal((block.get("cutoff") or {}).get("total_token") or "0") for block in present), Decimal(0))
+        )
+    return total
+
+
+def build(root: Path | str = ROOT, *, use_cache: bool = True) -> dict:
+    root = Path(root)
+    if use_cache:
+        key = _cache_key(root)
+        if _CACHE["key"] == key and _CACHE["value"] is not None:
+            return _CACHE["value"]  # type: ignore[return-value]
+    config = _json(root / SEC["chain_config"]) or {}
+    chains = {chain: chain_block(root, chain, config) for chain in CHAINS}
+    events_by_chain = {
+        chain: _rows(root / _paths(chain)["events"]) for chain in CHAINS
+    }
+    events_by_chain["ethereum"] = _ethereum_logs(root)
+    labels = exchange_labels_block(root, events_by_chain)
+    outflows = outflows_block(root)
+    trackers = tracker_cross_check(root)
+    warnings = []
+    for chain in CHAINS:
+        block = chains[chain]
+        if block["events"] == 0:
+            warnings.append(f"{chain}: 未找到 {(_paths(chain)['events']).as_posix()}，该链区块留空")
+        elif block["integrity"]["events_sha256_match"] is False:
+            warnings.append(f"{chain}: events.csv 的 sha256 与声明值不一致")
+        if block["cutoff"] is None:
+            warnings.append(f"{chain}: 未找到截止余额 artifacts，截止区块留空")
+        elif block["cutoff"].get("total_matches_rows") is False:
+            warnings.append(f"{chain}: 截止余额合计与逐地址行不吻合")
+    if labels is None:
+        warnings.append("exchange labels: 未找到 canonical 标签表（先运行 scripts/import_exchange_labels.py）")
+    elif labels["overlap"].get("ethereum", {}).get("status") != "computed":
+        warnings.append("exchange labels: Ethereum 事件缺失，标签重叠只在 Base/Arbitrum 上计算")
+    if outflows is None:
+        warnings.append("outflows: 未找到 canonical 摘要（先运行 scripts/import_dune_exchange_outflows.py）")
+    if trackers is None:
+        warnings.append("trackers: 未找到 BlockSec 快照 manifest")
+    payload = {
+        "schema_version": SCHEMA_VERSION,
+        "generated_at_utc": utc_now(),
+        "chains": chains,
+        "totals": _totals(chains),
+        "exchange_labels": labels,
+        "outflows": outflows,
+        "tracker_cross_check": trackers,
+        "warnings": warnings,
+        "sources": [
+            {
+                "path": str(path.relative_to(root)) if path.is_relative_to(root) else str(path),
+                "present": path.is_file(),
+                "sha256": sha256(path) if path.is_file() else None,
+            }
+            for path in _watch_paths(root)
+        ],
+    }
+    if use_cache:
+        _CACHE["key"], _CACHE["value"] = _cache_key(root), payload
+    return payload
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--write", action="store_true", help="write data/observations/expansion/overview.json")
+    parser.add_argument("--summary", action="store_true", help="print a compact report")
+    parser.add_argument("--root", type=Path, default=ROOT)
+    args = parser.parse_args()
+    payload = build(args.root, use_cache=False)
+    if args.write:
+        output = args.root / "data/observations/expansion/overview.json"
+        write_json(output, payload)
+        manifest = {
+            "schema_version": payload["schema_version"],
+            "overview": str(output.relative_to(args.root)) if output.is_relative_to(args.root) else str(output),
+            "overview_sha256": sha256(output),
+            "generated_at_utc": payload["generated_at_utc"],
+            "sources": payload["sources"],
+            "warnings": payload["warnings"],
+        }
+        write_json(output.with_name("overview.manifest.json"), manifest)
+        print(f"wrote {output} ({manifest['overview_sha256'][:12]}…)")
+    if args.summary:
+        totals = payload["totals"]
+        for chain in CHAINS:
+            block = payload["chains"][chain]
+            cutoff = block.get("cutoff") or {}
+            print(f"{chain}: {block['events']} events ({block['freezing']}/{block['unfreezing']}) "
+                  f"cutoff {cutoff.get('addresses')} addresses / {cutoff.get('total_token')} {block['token']}")
+        print(f"totals: {totals['events']} events, {totals.get('cutoff_total_token')} cutoff token")
+        labels = payload["exchange_labels"] or {}
+        print(f"labels: {labels.get('labels')} by chain {labels.get('by_chain')} overlap {labels.get('overlap')}")
+        outflows = payload["outflows"] or {}
+        for cohort, data in (outflows.get("cohorts") or {}).items():
+            window = data["windows"]["1d"]
+            print(f"outflows {cohort}: {data['events']} events, 1d labeled share {window['labeled_share']}")
+        for warning in payload["warnings"]:
+            print(f"warning: {warning}")
+
+
+if __name__ == "__main__":
+    main()

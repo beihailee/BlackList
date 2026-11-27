@@ -2,7 +2,7 @@ import { ArrowDownToLine, CheckCircle2, ChevronRight, FileText } from "lucide-re
 import { formatNumber, type Overview } from "@/data"
 import { glassSheenHandlers } from "../components/LiquidControls"
 
-export type ViewId = "overview" | "cross-chain" | "deep-dives" | "explorer" | "live-audit"
+export type ViewId = "overview" | "cross-chain" | "expansion" | "deep-dives" | "explorer" | "live-audit"
 
 function yiNum(raw?: string | null, decimals = 6) {
   if (!raw) return "—"
