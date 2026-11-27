@@ -58,3 +58,16 @@ GET https://blocksec.ai/usdc-freeze/api/v1/events?limit=100&stablecoin=usdc
 - W3：实现 `config/chains.json` + `scripts/backfill_evm_usdc.py`（分页 + 边界 + 样例复核）；先用 2024-01→2026-10 窗口拉 Base/Arbitrum 事件，再决定余额 provider；
 - W2：按 `docs/dune-trial-plan.md` 启动 3 个试用账号的导出；
 - W6：把 BlockSec API 纳入 tracker 快照器，并记录 `retrieved_at_utc` 与响应 sha256。
+
+## 6. 实现验证（2026-11-27）
+
+已实现 `config/chains.json` + `scripts/backfill_evm_usdc.py`（标准库、分页、边界区块、摘要、`--rpc`/`--page-blocks` 覆盖）。
+
+- **Arbitrum 冒烟通过**：`--start 2026-11-15 --end 2026-11-22`，抓到 2 条 `freezing`：
+  - `0xb5e2871bd8c3d338e71dbdeefad54e1f22bd824cde0547529be5a6f988edb57a`（block 525,645,546，地址 `0xdb084520…`）；
+  - `0xbfd1e8f7799be7c003cfdf2c4267e4f6f464b427a7556f13e95b3faf803c5f0a`（block 526,039,142，地址 `0xb52dc0c1…`，与 BlockSec tracker 的 2026-11-20 冻结一致）。
+  - 输出包含 `events.csv`、`boundaries.json`、`summary.json`、`manifest.json`（含 sha256）。
+- **Base 冒烟受阻于公共 RPC**：`base-rpc.publicnode.com` 在连续请求下返回 403（限流），`base.drpc.org` 免费版 `eth_getLogs` 仅允许 100 块/次，`1rpc.io/base` 仅 50 块/次。结论：**Base 全量回填需要专用 provider**（Alchemy/QuickNode/Ankr 等，最好含归档）；代码已支持 `--rpc` 与 `--page-blocks`，接上 provider 即可跑。
+- **余额层仍未验证**：Arbitrum 公共节点对较早区块报 `missing trie node`；Base 只验证近期块。截止余额需要归档 provider 或索引商，否则逐地址标 `archive_state_unavailable`。
+
+下一步：申请 Base/Arbitrum 的 provider（含 archive），用 `--rpc` 跑完整 33 个月窗口；同时按 `docs/dune-trial-plan.md` 启动 Dune 试用导出。

@@ -1,0 +1,36 @@
+{
+  "base": {
+    "chain": "base",
+    "chain_id": 8453,
+    "token": "USDC",
+    "decimals": 6,
+    "contract": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+    "topics": {
+      "freezing": "0xffa4e6181777692565cf28528fc88fd1516ea86b56da075235fa575af6a4b855",
+      "unfreezing": "0x117e3210bb9aa7d9baff172026820255c6f6c30ba8999d1c2fd88e2848137c4e"
+    },
+    "rpc": "https://base-rpc.publicnode.com",
+    "rpc_env": "BASE_RPC_URL",
+    "archive_rpc_env": "BASE_ARCHIVE_RPC_URL",
+    "page_blocks": 50000,
+    "confirmations": 120,
+    "provider_note": "publicnode supports 50k blocks/range but rate-limits bursts; use a dedicated provider for full backfill"
+  },
+  "arbitrum": {
+    "chain": "arbitrum",
+    "chain_id": 42161,
+    "token": "USDC",
+    "decimals": 6,
+    "contract": "0xaf88d065e77c8cC2239327C5EDb3A432268e5831",
+    "topics": {
+      "freezing": "0xffa4e6181777692565cf28528fc88fd1516ea86b56da075235fa575af6a4b855",
+      "unfreezing": "0x117e3210bb9aa7d9baff172026820255c6f6c30ba8999d1c2fd88e2848137c4e"
+    },
+    "rpc": "https://arb1.arbitrum.io/rpc",
+    "rpc_env": "ARBITRUM_RPC_URL",
+    "archive_rpc_env": "ARBITRUM_ARCHIVE_RPC_URL",
+    "page_blocks": 5000000,
+    "confirmations": 120,
+    "provider_note": "arb1.arbitrum.io accepts large ranges for single-topic queries; archive state is limited"
+  }
+}
