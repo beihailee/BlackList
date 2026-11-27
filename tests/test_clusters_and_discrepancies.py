@@ -9,6 +9,10 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import analyze_clusters_and_discrepancies as audit_mod
 
 
+DATA = ROOT / "data" / "observations"
+
+
+@unittest.skipUnless(DATA.is_dir(), "delivered data/ not present (see ARTIFACTS.md)")
 class ClusterJudicialAndTrackerAuditTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
