@@ -1,0 +1,59 @@
+# 冻结前交易所定向流出（Dune 版本，2026-11-27）
+
+本文件记录第一版"冻结前资金是否流向交易所"的实测结果。数据全部来自 Dune MCP/API，查询 SQL 保存在 `docs/dune-sql/`。
+
+## 1. 方法
+
+对每个冻结起点（`freezing` 且真正从 `not_blacklisted` 变为 `blacklisted`）：
+
+1. 在 `tokens.transfers` 中取 `"from" = 冻结地址`、`ethereum` 链、对应 USDT/USDC 合约的转出记录；
+2. 窗口：冻结前 1 天 / 7 天（`block_time >= freeze_time - window AND block_time < freeze_time`）；
+3. 用 `cex.deposit_addresses`（交易所用户充值地址）和 `cex.addresses`（交易所热/冷钱包）给**对手方**打标签；
+4. 前视保护：`consolidation_first_block_time < freeze_time`（充值地址）或 `added_date < freeze_time`（热钱包）；
+5. 输出每个事件的 `gross_*_raw`、`labeled_*_raw`（流向标签交易所的金额）、`transfer_count`，再按事件聚合。
+
+## 2. 结果 A：OFAC 匹配的 189 个冻结起点
+
+- 子集：189 个 episode 起点（USDT 95 / USDC 94）
+- 1 天窗口：**总流出 0**，流向标签交易所 **0**
+- 7 天窗口：**总流出 103.966679 USDT**（仅 1 个事件有转出），流向标签交易所 **0**
+
+> 与既有报告一致：OFAC 匹配的冻结起点在冻结前 24h 基本没有资金移动；7 天也只有一个极小事件。**在这个子集上，"资金提前流向交易所"没有证据。**
+
+## 3. 结果 B：2026-10-29 多地址冻结集群（13 个起点）
+
+| 窗口 | 总流出（USDT/USDC） | 流向标签交易所 | 占比 |
+| --- | ---: | ---: | ---: |
+| 1 天 | 5,901,011,183.79 | 1,012,861,950.03 | **17.16%** |
+| 7 天 | 12,419,182,029.80 | 4,057,673,205.56 | **32.67%** |
+
+- 其中 Binance 热钱包 `0x28c6c06298d514db089934071355e5743bf21d60` 贡献了绝大部分转出与标签命中（37,120 笔转出、31,361 笔 USDC 转出）；
+- **剔除该热钱包后**：1 天总流出 3,029,442,837.21，标签流出 78,897,274.55（**2.60%**）；7 天总流出 5,549,422,241.66，标签流出 423,302,887.18（**7.63%**）。
+
+> 解释边界：Binance 热钱包的转出可能包含交易所内部归集/运营动作，不能当作"用户把资金转进交易所"；集群的公开触发原因未知；结果只做描述，不推断规避或执法有效性。
+
+## 4. 标签与覆盖
+
+| 项 | 数值 |
+| --- | ---: |
+| CEX 热/冷钱包标签 | 9,680 条（Ethereum 4,392 / Base 3,250 / Arbitrum 2,038） |
+| 唯一标签地址 | 约 4,729 |
+| 标签日期覆盖 | 9,680 / 9,680 有 `added_date` |
+| Ethereum 冻结事件与热钱包标签重叠 | 4 事件 / 2 地址 |
+| Base/Arbitrum 冻结事件与热钱包标签重叠 | 0 |
+| 充值地址表规模（未全量导出，服务端 join） | Ethereum 52,710,339；Base 2,167,966；Arbitrum 6,408,669 |
+
+## 5. 数据与查询
+
+- `dune/ofac_exchange_outflow.sql`（sha256 `bf74058f…16c7fd`）→ `dune/ofac_exchange_outflow.csv`（sha256 `8a8a7e8d…78a3cd`，execution `01M8E8SHNYTJHM4DN040M3CXTW`）
+- `dune/cluster_exchange_outflow.sql` → `dune/20261029_cluster_exchange_outflow.csv`（sha256 `77fca2a6…df99e7`，execution `01M8E8P9Q0DZPSCZ0NN3PP4FZV`）
+- SQL 副本：`docs/dune-sql/ofac_exchange_outflow.sql`、`docs/dune-sql/cluster_exchange_outflow.sql`
+- 原始 CSV 在 `pj/dune/`（不提交 git）；标签汇总在 `config/exchange_labels.summary.json`
+
+## 6. 限制
+
+1. 只算**直接**转给标签地址的金额；经中间地址/合约的间接路径不算。
+2. `block_time` 只到秒，无法区分同一秒内转账与冻结的先后；严格版本应使用 `(block_number, tx_index, evt_index)` 与冻结日志位置比较。
+3. 交易所热钱包的转出可能包含内部操作，不能解释为用户行为。
+4. 充值地址的 `consolidation_first_block_time` 是"首次归集到热钱包"的时间，是可知的最早控制证据；它不是交易所内部记账的准确日期。
+5. Dune 数据更新会改变结果；本文件绑定上面的 execution id 与 CSV sha256。

@@ -63,3 +63,12 @@
 2. Base/Arbitrum 余额：无归档 provider 时标缺失；Dune balances 数据集可能 gated，需确认；
 3. 把 Base/Arbitrum 事件并入看板/同窗数据集（先事件表，不含余额）；
 4. 更新 `docs/expansion-spike.md` 与 `feedback-status.md`。
+
+## 6. 交易所定向流出结果（2026-11-27）
+
+已用 Dune `tokens.transfers` + `cex.deposit_addresses`/`cex.addresses` 首次算出"冻结前直接流向标签交易所"的份额：
+
+- OFAC 189 个起点：1 天总流出 0，7 天仅 103.966679 USDT，流向标签交易所为 0；
+- 2026-10-29 集群 13 个起点：1 天总流出 5.901B、标签 1.013B（17.16%）；7 天 12.419B、标签 4.058B（32.67%）；剔除 Binance 热钱包后为 2.60% / 7.63%。
+
+详见 [exchange-outflow.md](exchange-outflow.md)。SQL 在 `docs/dune-sql/`，原始 CSV 在 `pj/dune/`（不提交）。
