@@ -13,7 +13,7 @@ from merge_live_archive import build_merged, norm_tx
 from recon.explorer import lookup_query
 
 
-DATA = ROOT / "data" / "observations"
+DATA = ROOT / "data/observations/ethereum-study/ethereum-logs.json"
 
 
 class RollingAndExplorerTests(unittest.TestCase):
@@ -22,7 +22,7 @@ class RollingAndExplorerTests(unittest.TestCase):
         self.assertEqual(norm_tx("ethereum", "0xABCDEF1234"), "0xabcdef1234")
         self.assertEqual(norm_tx("tron", "0xABCDEF1234"), "abcdef1234")
 
-    @unittest.skipUnless(DATA.is_dir(), "delivered data/ not present (see ARTIFACTS.md)")
+    @unittest.skipUnless(DATA.is_file(), "delivered data/ not present (see ARTIFACTS.md)")
     def test_rolling_archive_compaction_deduplicates_and_writes_sha256(self):
         with tempfile.TemporaryDirectory(prefix="rolling-test-") as td:
             out = Path(td)
@@ -36,7 +36,7 @@ class RollingAndExplorerTests(unittest.TestCase):
             res2 = build_merged(archive_dir=out, write=False)
             self.assertEqual(res2["checkpoint"]["total_events"], cp["total_events"])
 
-    @unittest.skipUnless(DATA.is_dir(), "delivered data/ not present (see ARTIFACTS.md)")
+    @unittest.skipUnless(DATA.is_file(), "delivered data/ not present (see ARTIFACTS.md)")
     def test_explorer_lookup_finds_binance_dual_freeze_wallet(self):
         res = lookup_query("0x28c6c06298d514db089934071355e5743bf21d60")
         self.assertTrue(res["matched"])

@@ -87,11 +87,11 @@ class LiveTronTest(unittest.TestCase):
             self.assertEqual(db.execute("SELECT next_ms FROM cursor").fetchone()[0], 110)
 
 
-DATA = Path(__file__).resolve().parents[1] / "data" / "observations"
+DATA = Path(__file__).resolve().parents[1] / "data/observations/ethereum-study/ethereum-logs.json"
 
 
 class StudyDeliveryTest(unittest.TestCase):
-    @unittest.skipUnless(DATA.is_dir(), "delivered data/ not present (see ARTIFACTS.md)")
+    @unittest.skipUnless(DATA.is_file(), "delivered data/ not present (see ARTIFACTS.md)")
     def test_bundled_outputs_can_be_regenerated(self):
         with TemporaryDirectory() as temp:
             history, exchanges = build(output=Path(temp))
