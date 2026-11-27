@@ -4,6 +4,12 @@ import { glassSheenHandlers } from "../components/LiquidControls"
 
 export type ViewId = "overview" | "cross-chain" | "expansion" | "deep-dives" | "explorer" | "live-audit"
 
+function fmtShare(value?: string | null) {
+  if (value == null || value === "") return "—"
+  const pct = Number(value) * 100
+  return `${pct.toFixed(pct !== 0 && Math.abs(pct) < 0.1 ? 3 : 2)}%`
+}
+
 function yiNum(raw?: string | null, decimals = 6) {
   if (!raw) return "—"
   const val = Number(raw) / 10 ** decimals / 100_000_000
@@ -24,6 +30,7 @@ export function OverviewView({
   const archive = data.archive_baseline
   const oct29 = data.high_impact_outflows?.cohorts.oct29_2026_cluster
   const ct = data.contract_targets
+  const expansion = data.expansion
 
   const ethChain = aligned?.chains.find((c) => c.chain === "ethereum")
   const tronChain = aligned?.chains.find((c) => c.chain === "tron")
@@ -150,6 +157,105 @@ export function OverviewView({
           <span className="metric-sub">历史 16,221 + 实时新增 {formatNumber(rolling?.live_events_merged)} 条</span>
         </div>
       </section>
+
+      {expansion && (
+        <section className="panel">
+          <div className="panel-head">
+            <div>
+              <h2>扩展层快照（2026-11 新增）</h2>
+              <p>Base / Arbitrum 事件、交易所标签、定向流出、多名单制裁、法院文书与转账图聚类的当前结果</p>
+            </div>
+            <div className="view-actions">
+              {expansion.warnings.length > 0 && (
+                <span className="pill-tag warn">{expansion.warnings.length} 项降级</span>
+              )}
+              <button type="button" className="btn-outline" onClick={() => onNavigate("expansion")}>
+                进入链上扩展
+                <ChevronRight size={14} aria-hidden />
+              </button>
+            </div>
+          </div>
+          <div className="panel-body">
+            <div className="grid-2">
+              <div className="kv-list">
+                <div className="kv-row">
+                  <span>Base + Arbitrum 黑名单事件</span>
+                  <strong className="tabular">
+                    {formatNumber(expansion.totals.events)}（加黑 {formatNumber(expansion.totals.freezing)} / 移除 {formatNumber(expansion.totals.unfreezing)}）
+                  </strong>
+                </div>
+                <div className="kv-row">
+                  <span>带日期 CEX 标签</span>
+                  <strong className="tabular">
+                    {formatNumber(expansion.exchange_labels?.labels)} 条 / {formatNumber(expansion.exchange_labels?.unique_addresses)} 地址
+                  </strong>
+                </div>
+                <div className="kv-row">
+                  <span>冻结前定向流出（10-29 集群）</span>
+                  <strong className="tabular">
+                    {fmtShare(expansion.outflows?.cohorts.oct29_2026_cluster?.windows["1d"].labeled_share)}
+                    <span className="muted"> · 剔除热钱包 {fmtShare(expansion.outflows?.cohorts.oct29_2026_cluster?.excluding_hot_wallet?.windows["1d"].labeled_share)}</span>
+                  </strong>
+                </div>
+                <div className="kv-row">
+                  <span>TRON 同窗重取（TronGrid）</span>
+                  <strong className="tabular">
+                    {formatNumber(expansion.tron_crosscheck?.events)} 条
+                    {expansion.tron_crosscheck?.comparison.match ? "（与文档一致）" : ""}
+                  </strong>
+                </div>
+                <div className="kv-row">
+                  <span>TronScan 覆盖对照</span>
+                  <strong className="tabular">
+                    {expansion.tracker_coverage?.coverage.freezing_coverage_pct ?? "—"}%
+                    <span className="muted"> · 反方向残差 {formatNumber(expansion.tracker_coverage?.coverage.tracker_rows_in_window_unmatched)}</span>
+                  </strong>
+                </div>
+              </div>
+              <div className="kv-list">
+                <div className="kv-row">
+                  <span>多名单制裁匹配</span>
+                  <strong className="tabular">
+                    TRON {formatNumber(expansion.sanctions_multi_list?.chains.tron?.matched_any)}
+                    <span className="muted"> · 仅非 OFAC {formatNumber(expansion.sanctions_multi_list?.chains.tron?.matched_only_other_lists)}</span>
+                  </strong>
+                </div>
+                <div className="kv-row">
+                  <span>司法文书（CourtListener）</span>
+                  <strong className="tabular">
+                    {formatNumber(expansion.court_dockets?.totals.dockets)} 宗
+                    <span className="muted"> · 命中 {formatNumber(expansion.court_dockets?.totals.addresses_in_our_tables)} 地址 / {formatNumber(expansion.court_dockets?.totals.cases_with_matches)} 案</span>
+                  </strong>
+                </div>
+                <div className="kv-row">
+                  <span>转账图聚类</span>
+                  <strong className="tabular">
+                    {formatNumber(expansion.wallet_graph?.totals.clusters)} 簇
+                    <span className="muted"> · 纯度 {expansion.wallet_graph?.totals.mean_entity_purity ?? "—"}</span>
+                  </strong>
+                </div>
+                <div className="kv-row">
+                  <span>第二来源复核</span>
+                  <strong className="tabular">
+                    Arbitrum {formatNumber(expansion.second_source?.chains.arbitrum?.matched)}/{formatNumber(expansion.second_source?.chains.arbitrum?.second_events)}
+                    <span className="muted"> · Base 抽样 {formatNumber(expansion.second_source?.chains.base?.sampled)}</span>
+                  </strong>
+                </div>
+                <div className="kv-row">
+                  <span>流出窗口敏感性</span>
+                  <strong className="tabular">
+                    OFAC 30d {fmtShare(expansion.outflow_sensitivity?.cohorts.ofac_matched_starts?.by_window["30d"].labeled_share)}
+                    <span className="muted"> · 集群 30d {fmtShare(expansion.outflow_sensitivity?.cohorts.oct29_2026_cluster?.by_window["30d"].labeled_share)}</span>
+                  </strong>
+                </div>
+              </div>
+            </div>
+            <p className="footnote">
+              全部数字来自本地固定文件（快照 + SHA-256），缺失时按块降级而不是隐藏；口径与边界见「链上扩展」页各面板的说明文档。
+            </p>
+          </div>
+        </section>
+      )}
 
       <div className="grid-asymmetric">
         <section className="panel">
