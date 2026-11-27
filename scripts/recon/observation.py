@@ -17,6 +17,13 @@ from urllib.request import Request, urlopen
 
 ROOT = Path(__file__).resolve().parents[2]
 
+try:  # 采集脚本统一从仓库根 .env 读取端点与密钥；已导出的环境变量优先
+    from dotenv import load_dotenv
+except ImportError:  # pragma: no cover - python-dotenv 是 requirements 依赖
+    pass
+else:
+    load_dotenv(ROOT / ".env")
+
 
 def utc_now():
     return datetime.now(timezone.utc).isoformat(timespec="seconds")

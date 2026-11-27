@@ -45,7 +45,7 @@ def collect_ethereum(output):
 
 def collect_tron_boundaries(output):
     key = os.getenv("TRONGRID_API_KEY")
-    api = Http(os.getenv("TRON_API_URL", "https://api.trongrid.io"),
+    api = Http(os.getenv("TRON_API_URL") or "https://api.trongrid.io",
                {"TRON-PRO-API-KEY": key} if key else None)
     head = api.request("/walletsolidity/getnowblock")["block_header"]["raw_data"]
 

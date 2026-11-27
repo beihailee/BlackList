@@ -162,7 +162,7 @@ def main():
     if args.interval < 0 or args.lag_seconds < 0 or args.overlap_seconds < 0 or args.window_hours < 1:
         parser.error("invalid polling settings")
     key = os.getenv("TRONGRID_API_KEY")
-    api = Http(os.getenv("TRON_API_URL", "https://api.trongrid.io"),
+    api = Http(os.getenv("TRON_API_URL") or "https://api.trongrid.io",
                {"TRON-PRO-API-KEY": key} if key else None)
     args.output.mkdir(parents=True, exist_ok=True)
     with closing(sqlite3.connect(args.output / "monitor.sqlite", timeout=30)) as db:

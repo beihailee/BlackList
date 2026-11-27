@@ -123,7 +123,7 @@ def main():
     if hi <= lo or args.window_days < 1 or args.receipt_samples < 0:
         parser.error("invalid history window or sample count")
     key = os.getenv("TRONGRID_API_KEY")
-    api = Http(os.getenv("TRON_API_URL", "https://api.trongrid.io"), {"TRON-PRO-API-KEY": key} if key else None)
+    api = Http(os.getenv("TRON_API_URL") or "https://api.trongrid.io", {"TRON-PRO-API-KEY": key} if key else None)
     args.output.mkdir(parents=True, exist_ok=True)
     error = None
     with sqlite3.connect(args.output / "events.sqlite", timeout=30) as db:

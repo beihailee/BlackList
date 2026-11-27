@@ -85,7 +85,7 @@ def check_burn_receipt(api, row):
 
 def tron_burns(output):
     key = os.getenv("TRONGRID_API_KEY")
-    api = Http(os.getenv("TRON_API_URL", "https://api.trongrid.io"),
+    api = Http(os.getenv("TRON_API_URL") or "https://api.trongrid.io",
                {"TRON-PRO-API-KEY": key} if key else None)
     if tron_head(api)["timestamp_ms"] < millis(END):
         raise ValueError("TRON source has not confirmed the study end")
