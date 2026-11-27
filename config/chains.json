@@ -14,7 +14,9 @@
     "archive_rpc_env": "BASE_ARCHIVE_RPC_URL",
     "page_blocks": 50000,
     "confirmations": 120,
-    "provider_note": "publicnode supports 50k blocks/range but rate-limits bursts; use a dedicated provider for full backfill"
+    "provider_note": "publicnode supports 50k blocks/range but rate-limits bursts; use a dedicated provider for full backfill",
+    "header_rpc": "https://base.drpc.org",
+    "etherscan_chainid": 8453
   },
   "arbitrum": {
     "chain": "arbitrum",
@@ -31,6 +33,8 @@
     "archive_rpc_env": "ARBITRUM_ARCHIVE_RPC_URL",
     "page_blocks": 5000000,
     "confirmations": 120,
-    "provider_note": "arb1.arbitrum.io accepts large ranges for single-topic queries; archive state is limited"
+    "provider_note": "arb1.arbitrum.io accepts large ranges for single-topic queries; archive state is limited",
+    "header_rpc": "https://arb1.arbitrum.io/rpc",
+    "etherscan_chainid": 42161
   }
 }

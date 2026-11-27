@@ -25,10 +25,13 @@ import os
 from datetime import datetime, timezone
 from pathlib import Path
 from time import sleep
+from urllib.parse import urlencode
+from urllib.request import Request, urlopen
 
 from recon.observation import Http, ROOT, address, json_file, number, utc_now, write_csv, write_json
 
 CONFIG = ROOT / "config/chains.json"
+ETHERSCAN_V2 = "https://api.etherscan.io/v2/api"
 DEFAULT_START = "2024-01-01T00:00:00Z"
 DEFAULT_END = "2026-10-01T00:00:00Z"
 FIELDS = (
@@ -114,6 +117,59 @@ def fetch_logs(rpc: Http, chain: dict, first: int, last: int, page_blocks: int) 
             if not isinstance(logs, list):
                 raise RuntimeError(f"eth_getLogs returned {type(logs).__name__}")
             rows.extend(logs)
+            print(f"  {topic[:10]} {block}..{top}: {len(logs)} logs", flush=True)
+            block = top + 1
+    return rows
+
+
+
+
+def etherscan_get(params: dict) -> dict:
+    url = ETHERSCAN_V2 + "?" + urlencode(params)
+    request = Request(url, headers={"User-Agent": "Mozilla/5.0 (BlackListResearch/1.0)"})
+    with urlopen(request, timeout=40) as response:
+        return json.load(response)
+
+
+def fetch_logs_etherscan(chain: dict, first: int, last: int, api_key: str,
+                         chunk_blocks: int = 2_000_000) -> list[dict]:
+    """Fetch logs via Etherscan V2 (one free key works across supported chains)."""
+    rows: list[dict] = []
+    for topic in chain["topics"].values():
+        block = first
+        while block <= last:
+            top = min(last, block + chunk_blocks - 1)
+            page = 1
+            while True:
+                sleep(0.22)
+                payload = etherscan_get({
+                    "chainid": str(chain["etherscan_chainid"]),
+                    "module": "logs",
+                    "action": "getLogs",
+                    "address": chain["contract"],
+                    "fromBlock": str(block),
+                    "toBlock": str(top),
+                    "topic0": topic,
+                    "page": str(page),
+                    "offset": "1000",
+                    "apikey": api_key,
+                })
+                if str(payload.get("status")) == "0":
+                    message = str(payload.get("message", ""))
+                    result = str(payload.get("result", ""))
+                    if "No records found" in message or "No records found" in result:
+                        break
+                    raise RuntimeError(f"etherscan: {message} / {result[:120]}")
+                result = payload.get("result") or []
+                if not isinstance(result, list):
+                    raise RuntimeError(f"etherscan: unexpected result {type(result).__name__}")
+                rows.extend(result)
+                print(f"  etherscan {topic[:10]} {block}..{top} page {page}: {len(result)} logs", flush=True)
+                if len(result) < 1000:
+                    break
+                page += 1
+                if page > 100:
+                    raise RuntimeError("etherscan pagination exceeded 100 pages")
             block = top + 1
     return rows
 
@@ -139,23 +195,36 @@ def main() -> None:
     # Some public gateways reject non-browser user agents; keep a descriptive UA
     # while remaining compatible with the public endpoints used for the spike.
     rpc = Http(rpc_url, headers={"User-Agent": "Mozilla/5.0 (BlackListResearch/1.0)"})
-    head = number(rpc_call(rpc, "eth_blockNumber", []))
+    header_url = chain.get("header_rpc") or rpc_url
+    header_rpc = Http(header_url, headers={"User-Agent": "Mozilla/5.0 (BlackListResearch/1.0)"})
+    head = number(rpc_call(header_rpc, "eth_blockNumber", []))
     start_ts, end_ts = parse_utc(args.start), parse_utc(args.end)
     if start_ts >= end_ts:
         raise SystemExit("--start must be before --end")
 
-    start_block = first_block_at_or_after(rpc, start_ts, head)
-    end_block = first_block_at_or_after(rpc, end_ts, head) - 1
+    start_block = first_block_at_or_after(header_rpc, start_ts, head)
+    end_block = first_block_at_or_after(header_rpc, end_ts, head) - 1
     if end_block < start_block:
         raise SystemExit("empty block window")
     page_blocks = args.page_blocks or int(chain["page_blocks"])
+    etherscan_key = (args.etherscan_key or "").strip()
+    logs_source = args.logs_source
+    if logs_source == "auto":
+        logs_source = "etherscan" if etherscan_key else "rpc"
+    if logs_source == "etherscan" and not etherscan_key:
+        raise SystemExit("--logs-source etherscan requires ETHERSCAN_API_KEY / --etherscan-key")
+    if logs_source == "etherscan" and "etherscan_chainid" not in chain:
+        raise SystemExit(f"{args.chain}: no etherscan_chainid in config")
 
-    print(f"{args.chain}: head={head} window blocks={start_block}..{end_block} page={page_blocks}")
-    logs = fetch_logs(rpc, chain, start_block, end_block, page_blocks)
+    print(f"{args.chain}: head={head} window blocks={start_block}..{end_block} page={page_blocks} logs_source={logs_source}")
+    if logs_source == "etherscan":
+        logs = fetch_logs_etherscan(chain, start_block, end_block, etherscan_key)
+    else:
+        logs = fetch_logs(rpc, chain, start_block, end_block, page_blocks)
     print(f"{args.chain}: fetched {len(logs)} candidate logs")
 
     # Resolve timestamps once per unique block (small for blacklist events).
-    timestamps: dict[int, tuple[str, int]] = {}
+    timestamps: dict[int, tuple[str, int, str]] = {}
     rows = []
     seen = set()
     for log in logs:
@@ -191,14 +260,14 @@ def main() -> None:
             "event_type": event_type,
             "address": address(word[-40:]),
             "block_number": str(block_number),
-            "block_hash": log["blockHash"].lower(),
+            "block_hash": str(log.get("blockHash") or header_hash).lower(),
             "block_time_utc": block_time_utc,
             "transaction_hash": log["transactionHash"].lower(),
             "log_index": str(number(log["logIndex"])),
             "topics": json.dumps(topics, separators=(",", ":")),
             "data": str(log.get("data", "")).lower(),
-            "source_rpc": rpc_url.rstrip("/"),
-            "host": rpc.host,
+            "source_rpc": ETHERSCAN_V2 if logs_source == "etherscan" else rpc_url.rstrip("/"),
+            "host": "api.etherscan.io" if logs_source == "etherscan" else rpc.host,
         })
     rows.sort(key=lambda row: (int(row["block_number"]), int(row["log_index"])))
 
@@ -207,8 +276,8 @@ def main() -> None:
     events_path = output / "events.csv"
     write_csv(events_path, FIELDS, rows)
 
-    start_header = block_by_number(rpc, start_block)
-    end_header = block_by_number(rpc, end_block)
+    start_header = block_by_number(header_rpc, start_block)
+    end_header = block_by_number(header_rpc, end_block)
     boundaries = {
         "chain": chain["chain"],
         "chain_id": chain["chain_id"],

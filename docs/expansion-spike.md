@@ -71,3 +71,30 @@ GET https://blocksec.ai/usdc-freeze/api/v1/events?limit=100&stablecoin=usdc
 - **余额层仍未验证**：Arbitrum 公共节点对较早区块报 `missing trie node`；Base 只验证近期块。截止余额需要归档 provider 或索引商，否则逐地址标 `archive_state_unavailable`。
 
 下一步：申请 Base/Arbitrum 的 provider（含 archive），用 `--rpc` 跑完整 33 个月窗口；同时按 `docs/dune-trial-plan.md` 启动 Dune 试用导出。
+
+## 7. 历史日志的免费端点限制（2026-11-27 实测）
+
+Base / Arbitrum 的**最近**区块可以用免费公共 RPC 查事件，但**历史窗口（2024 起）属于 archive 请求**，免费公共端点会拒绝：
+
+| 端点 | 实测返回 |
+| --- | --- |
+| `base-rpc.publicnode.com` | `Archive requests require a personal token` |
+| `base-mainnet.public.blastapi.io` | `eth_getLogs ... up to a 10 block range` |
+| `base.gateway.tenderly.co` | `maximum 1000 blocks without an access key` |
+| `base.drpc.org` | `ranges over 100 blocks are not supported on free plan` |
+| Blockscout `base.blockscout.com` | Cloudflare 403 |
+| `arb1.arbitrum.io` | 单 topic 可大区间；但历史状态 `missing trie node`，且长时间连续请求会限流 |
+
+因此 **Base/Arbitrum 的完整 33 个月回填必须有一个免费的带 key 端点**，不是"本地算力"问题：
+
+- **Etherscan V2 免费 API key**（`https://etherscan.io/myapikey`，免费、无需卡）：一个 key 通过 `chainid=8453/42161` 同时覆盖 Base/Arbitrum 的历史 `getLogs`；已实现为 `--logs-source etherscan` / 自动读取 `ETHERSCAN_API_KEY`；
+- **Alchemy 免费账号**（`https://dashboard.alchemy.com/signup`，免费版含 Full Archive Data）：用于历史 `balanceOf`（截止余额）与区块头；`config/chains.json` 已预留 `BASE_RPC_URL` / `ARBITRUM_RPC_URL`。
+
+拿到 key 后命令：
+
+```bash
+ETHERSCAN_API_KEY=... python3 scripts/backfill_evm_usdc.py --chain base \
+  --start 2024-01-01T00:00:00Z --end 2026-10-01T00:00:00Z
+ETHERSCAN_API_KEY=... python3 scripts/backfill_evm_usdc.py --chain arbitrum \
+  --start 2024-01-01T00:00:00Z --end 2026-10-01T00:00:00Z
+```
