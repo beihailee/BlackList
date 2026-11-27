@@ -57,6 +57,7 @@ SEC = {
     "tracker_coverage": Path("data/observations/expansion/tracker_coverage.json"),
     "sanctions_multi": Path("data/observations/expansion/sanctions_multi_list.json"),
     "court_dockets": Path("data/observations/expansion/court_dockets.json"),
+    "outflow_sensitivity": Path("data/observations/expansion/outflow_window_sensitivity.json"),
     "aligned_events": Path("data/observations/aligned-study/events.csv"),
     "eth_block_times": Path("data/observations/expansion/ethereum_log_times.json"),
     "ethereum_logs": Path("data/observations/ethereum-study/ethereum-logs.json"),
@@ -517,6 +518,16 @@ def second_source_block(root: Path) -> dict | None:
     }
 
 
+def outflow_sensitivity_block(root: Path) -> dict | None:
+    """A11: how the labeled-exchange share moves with the pre-freeze window."""
+    path = root / SEC["outflow_sensitivity"]
+    data = _json(path)
+    if not data:
+        return None
+    return {**data, "file": {"path": str(SEC["outflow_sensitivity"]),
+                             "sha256": sha256(path) if path.is_file() else None}}
+
+
 def court_dockets_block(root: Path) -> dict | None:
     """Systematic RECAP docket enumeration plus address mining (C4)."""
     path = root / SEC["court_dockets"]
@@ -627,6 +638,7 @@ def build(root: Path | str = ROOT, *, use_cache: bool = True) -> dict:
     tracker_coverage = tracker_coverage_block(root)
     sanctions_multi = sanctions_multi_list_block(root)
     court_dockets = court_dockets_block(root)
+    outflow_sensitivity = outflow_sensitivity_block(root)
     warnings = []
     for chain in CHAINS:
         block = chains[chain]
@@ -644,6 +656,9 @@ def build(root: Path | str = ROOT, *, use_cache: bool = True) -> dict:
         warnings.append("exchange labels: Ethereum 事件缺失，标签重叠只在 Base/Arbitrum 上计算")
     if outflows is None:
         warnings.append("outflows: 未找到 canonical 摘要（先运行 scripts/import_dune_exchange_outflows.py）")
+    if outflow_sensitivity is None:
+        warnings.append("outflows: 未找到窗口敏感性结果"
+                        "（docs/dune-sql/outflow_window_sensitivity.sql + analyze_outflow_window_sensitivity.py）")
     if court_dockets is None:
         warnings.append("courts: 未找到 CourtListener 判决文书抽取结果"
                         "（scripts/collect_courtlistener_dockets.py）")
@@ -683,6 +698,7 @@ def build(root: Path | str = ROOT, *, use_cache: bool = True) -> dict:
         "tracker_coverage": tracker_coverage,
         "sanctions_multi_list": sanctions_multi,
         "court_dockets": court_dockets,
+        "outflow_sensitivity": outflow_sensitivity,
         "warnings": warnings,
         "sources": [
             {
@@ -735,6 +751,11 @@ def main() -> None:
         second = payload.get("second_source") or {}
         for chain, block in (second.get("chains") or {}).items():
             print(f"second-source {chain}: {block['mode']} matched={block['matched']} identical={block['identical']}")
+        os_ = payload.get("outflow_sensitivity") or {}
+        if os_:
+            for cohort, block in os_["cohorts"].items():
+                print(f"sensitivity {cohort}: " + " ".join(
+                    f"{w}={block['by_window'][w]['labeled_share']}" for w in os_["windows"]))
         cd = payload.get("court_dockets") or {}
         if cd:
             t = cd["totals"]

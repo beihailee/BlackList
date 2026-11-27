@@ -89,6 +89,7 @@ export function ExpansionView({ data, onSearchAddress }: { data: Overview; onSea
   const trackerCoverage = expansion.tracker_coverage
   const sanctions = expansion.sanctions_multi_list
   const courts = expansion.court_dockets
+  const sensitivity = expansion.outflow_sensitivity
   const blocksecSnapshots = (expansion.tracker_cross_check ?? []).filter(
     (snapshot) => Object.keys(snapshot.by_event_type ?? {}).length > 0,
   )
@@ -748,6 +749,75 @@ export function ExpansionView({ data, onSearchAddress }: { data: Overview; onSea
             <p className="footnote">
               快照 {trackerCoverage.tracker.path}（SHA-256 {trackerCoverage.tracker.sha256.slice(0, 16)}…）；
               覆盖按交易哈希匹配、未做地址/金额二次校验；追踪器口径随快照变化，结论只绑定这一次快照。
+            </p>
+          </div>
+        </section>
+      )}
+
+      {sensitivity && (
+        <section className="panel">
+          <div className="panel-head">
+            <div>
+              <h2>流出窗口敏感性（6h → 30d）</h2>
+              <p>
+                同一批冻结起点，把"冻结前多久的流出"从 6 小时拉到 30 天：份额是否稳定，
+                还是由窗口长度决定。集群同时给出剔除 Binance 热钱包后的对照。
+              </p>
+            </div>
+            <div className="view-actions">
+              <span className={`pill-tag ${sensitivity.cohorts.ofac_matched_starts?.by_window["30d"]?.labeled_share ? "warn" : "ok"}`}>
+                OFAC 30 天仍近零
+              </span>
+              <a className="btn-outline" href="/docs/outflow-window-sensitivity.md" target="_blank" rel="noreferrer">
+                <FileText size={14} aria-hidden />口径与边界
+              </a>
+            </div>
+          </div>
+          <div className="panel-body">
+            <div className="table-wrap">
+              <table className="data-table compact">
+                <thead>
+                  <tr>
+                    <th>队列</th>
+                    {sensitivity.windows.map((window) => <th key={window} className="num">{window}</th>)}
+                  </tr>
+                </thead>
+                <tbody>
+                  {Object.entries(sensitivity.cohorts).map(([cohort, block]) => (
+                    <tr key={cohort}>
+                      <td>
+                        <strong>{cohort === "ofac_matched_starts" ? "OFAC 匹配起点" : "2026-10-29 集群"}</strong>
+                        <div className="muted">{formatNumber(block.events)} 事件</div>
+                      </td>
+                      {sensitivity.windows.map((window) => (
+                        <td key={window} className="num">
+                          {pctFmt(block.by_window[window]?.labeled_share)}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                  {sensitivity.cohorts.oct29_2026_cluster?.excluding_hot_wallet && (
+                    <tr>
+                      <td>
+                        <strong>集群 · 剔除热钱包</strong>
+                        <div className="muted">2 个 0x28c6… 事件</div>
+                      </td>
+                      {sensitivity.windows.map((window) => (
+                        <td key={window} className="num">
+                          {pctFmt(sensitivity.cohorts.oct29_2026_cluster.excluding_hot_wallet!.by_window[window]?.labeled_share)}
+                        </td>
+                      ))}
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+            <p className="footnote">
+              执行 ID <span className="mono">{sensitivity.source.execution_id || "—"}</span>；
+              SQL <span className="mono">{sensitivity.source.query}</span>（sha256{" "}
+              {(sensitivity.source.sql_sha256 ?? "").slice(0, 12)}…）。
+              份额 = 流向标签交易所的金额 / 同期总流出；OFAC 队列在 6h/12h/1d 窗口内总流出为 0，
+              因此显示为「—」而不是 0%。
             </p>
           </div>
         </section>

@@ -234,6 +234,61 @@ def fixture_root(temp: Path, *, with_ethereum: bool = False, declare_integrity: 
         "evidence": {"csv": "data/observations/expansion/sanctions_multi_list_matches.csv"},
     })
 
+    write_json(root / "data/observations/expansion/outflow_window_sensitivity.json", {
+        "schema_version": "outflow_window_sensitivity.v1",
+        "generated_at_utc": "2026-11-27T13:01:00+00:00",
+        "decimals": 6,
+        "windows": ["6h", "1d", "7d"],
+        "cohorts": {
+            "ofac_matched_starts": {
+                "events": 2,
+                "tokens": ["USDC", "USDT"],
+                "by_window": {
+                    "6h": {"events": 2, "events_with_outflow": 0, "gross_raw": "0", "gross_token": "0",
+                           "labeled_raw": "0", "labeled_token": "0", "labeled_share": None},
+                    "1d": {"events": 2, "events_with_outflow": 0, "gross_raw": "0", "gross_token": "0",
+                           "labeled_raw": "0", "labeled_token": "0", "labeled_share": None},
+                    "7d": {"events": 2, "events_with_outflow": 1, "gross_raw": "103966679",
+                           "gross_token": "103.966679", "labeled_raw": "0", "labeled_token": "0",
+                           "labeled_share": "0"},
+                },
+            },
+            "oct29_2026_cluster": {
+                "events": 2,
+                "tokens": ["USDT"],
+                "by_window": {
+                    "6h": {"events": 2, "events_with_outflow": 1, "gross_raw": "500000000000",
+                           "gross_token": "500000", "labeled_raw": "50000000000", "labeled_token": "50000",
+                           "labeled_share": "0.1"},
+                    "1d": {"events": 2, "events_with_outflow": 1, "gross_raw": "500000000000",
+                           "gross_token": "500000", "labeled_raw": "50000000000", "labeled_token": "50000",
+                           "labeled_share": "0.1"},
+                    "7d": {"events": 2, "events_with_outflow": 1, "gross_raw": "500000000000",
+                           "gross_token": "500000", "labeled_raw": "50000000000", "labeled_token": "50000",
+                           "labeled_share": "0.1"},
+                },
+                "excluding_hot_wallet": {
+                    "address": "0x28c6c06298d514db089934071355e5743bf21d60",
+                    "events": 1,
+                    "by_window": {
+                        "6h": {"events": 1, "events_with_outflow": 1, "gross_raw": "100000000000",
+                               "gross_token": "100000", "labeled_raw": "1000000000", "labeled_token": "1000",
+                               "labeled_share": "0.01"},
+                        "1d": {"events": 1, "events_with_outflow": 1, "gross_raw": "100000000000",
+                               "gross_token": "100000", "labeled_raw": "1000000000", "labeled_token": "1000",
+                               "labeled_share": "0.01"},
+                        "7d": {"events": 1, "events_with_outflow": 1, "gross_raw": "100000000000",
+                               "gross_token": "100000", "labeled_raw": "1000000000", "labeled_token": "1000",
+                               "labeled_share": "0.01"},
+                    },
+                },
+            },
+        },
+        "source": {"path": "data/observations/expansion/outflow_window_sensitivity.csv", "sha256": "a" * 64,
+                   "query": "docs/dune-sql/outflow_window_sensitivity.sql", "sql_sha256": "b" * 64,
+                   "execution_id": "01M8EHE2SXC2P83WSDYQG2HQ34"},
+    })
+
     write_json(root / "data/observations/expansion/court_dockets.json", {
         "schema_version": "court_dockets.v1",
         "generated_at_utc": "2026-11-27T12:58:00+00:00",
@@ -637,6 +692,45 @@ class CourtDocketsTest(unittest.TestCase):
             payload = build(root, use_cache=False)
         self.assertIsNone(payload["court_dockets"])
         self.assertTrue(any("courts: 未找到 CourtListener" in w for w in payload["warnings"]))
+
+
+class OutflowSensitivityTest(unittest.TestCase):
+    def test_aggregate_computes_shares_and_flags_empty_windows(self):
+        from analyze_outflow_window_sensitivity import aggregate, share, token
+
+        self.assertEqual(token(103966679), "103.966679")
+        self.assertIsNone(share(0, 0))
+        self.assertEqual(share(1, 4), "0.25")
+        windows = ("6h", "12h", "1d", "3d", "7d", "30d")
+        rows = []
+        for gross_6h, labeled_6h, gross_1d, labeled_1d in ((0, 0, 0, 0), (100, 25, 200, 50)):
+            row = {}
+            for window in windows:
+                row[f"gross_{window}_raw"] = gross_6h if window == "6h" else gross_1d if window == "1d" else 0
+                row[f"labeled_{window}_raw"] = labeled_6h if window == "6h" else labeled_1d if window == "1d" else 0
+            rows.append(row)
+        block = aggregate(rows)
+        self.assertEqual(block["events"], 2)
+        self.assertEqual(block["by_window"]["6h"]["labeled_share"], "0.25")
+        self.assertEqual(block["by_window"]["6h"]["events_with_outflow"], 1)
+        self.assertEqual(block["by_window"]["1d"]["gross_token"], "0.0002")
+
+    def test_block_is_exposed_with_hot_wallet_variant(self):
+        with tempfile.TemporaryDirectory() as td:
+            payload = build(fixture_root(Path(td)), use_cache=False)
+        block = payload["outflow_sensitivity"]
+        self.assertEqual(block["windows"], ["6h", "1d", "7d"])
+        self.assertIsNone(block["cohorts"]["ofac_matched_starts"]["by_window"]["6h"]["labeled_share"])
+        self.assertEqual(block["cohorts"]["oct29_2026_cluster"]["excluding_hot_wallet"]["by_window"]["6h"]["labeled_share"], "0.01")
+        self.assertEqual(block["source"]["execution_id"], "01M8EHE2SXC2P83WSDYQG2HQ34")
+
+    def test_missing_sensitivity_is_warned(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = fixture_root(Path(td))
+            (root / "data/observations/expansion/outflow_window_sensitivity.json").unlink()
+            payload = build(root, use_cache=False)
+        self.assertIsNone(payload["outflow_sensitivity"])
+        self.assertTrue(any("outflows: 未找到窗口敏感性结果" in w for w in payload["warnings"]))
 
 
 class OutflowImporterTest(unittest.TestCase):

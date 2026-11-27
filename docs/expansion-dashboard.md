@@ -18,10 +18,11 @@
 | `tracker_coverage` | TronScan 固定快照的双向覆盖：我们 8,064 加黑中 7,128 被收录（88.39%）、追踪器窗口内 7,128 行全部在我们表内（反方向 0）、按年拆解 |
 | `sanctions_multi_list` | OpenSanctions 聚合快照的地址级多名单匹配：每链命中数、OFAC 与非 OFAC 分解（TRON 574 条仅非 OFAC） |
 | `court_dockets` | CourtListener RECAP 系统枚举：30 宗案件、38 份文书、122 个地址，50 个命中冻结表（17 宗案件），含逐案文书与匹配数 |
+| `outflow_sensitivity` | 冻结前 6h/12h/1d/3d/7d/30d 窗口的标签交易所份额：OFAC 恒近零、集群 11.15%→47.03%、剔除热钱包 0.15%→15.62% |
 | `sources` | 每个输入文件的路径、是否存在、实际 SHA-256 |
 | `warnings` | 缺失文件或摘要不一致的可读提示 |
 
-新增静态下载端点：`/base-events.csv`、`/arbitrum-events.csv`、`/base-cutoff-balances.csv`、`/arbitrum-cutoff-balances.csv`、`/exchange-labels.csv`、`/exchange-outflows.csv`、`/expansion-overview.json`、`/tron-aligned-events.csv`、`/tron-receipt-sample.csv`、`/tron-aligned-summary.json`、`/second-source-differences.csv`、`/second-source-comparison.json`、`/tracker-coverage.json`、`/tracker-coverage-evidence.csv`、`/sanctions-multi-list.json`、`/sanctions-multi-list-matches.csv`、`/court-dockets.json`、`/court-docket-addresses.csv`。
+新增静态下载端点：`/base-events.csv`、`/arbitrum-events.csv`、`/base-cutoff-balances.csv`、`/arbitrum-cutoff-balances.csv`、`/exchange-labels.csv`、`/exchange-outflows.csv`、`/expansion-overview.json`、`/tron-aligned-events.csv`、`/tron-receipt-sample.csv`、`/tron-aligned-summary.json`、`/second-source-differences.csv`、`/second-source-comparison.json`、`/tracker-coverage.json`、`/tracker-coverage-evidence.csv`、`/sanctions-multi-list.json`、`/sanctions-multi-list-matches.csv`、`/court-dockets.json`、`/court-docket-addresses.csv`、`/outflow-sensitivity.json`、`/outflow-sensitivity.csv`。
 
 ## 2. 数据来源与生成顺序
 

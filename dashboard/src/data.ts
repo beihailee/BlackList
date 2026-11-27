@@ -283,6 +283,37 @@ export type SecondSourceChain = {
   second_sha256: string | null
 }
 
+export type OutflowSensitivityWindow = {
+  events: number
+  events_with_outflow: number
+  gross_raw: string
+  gross_token: string
+  labeled_raw: string
+  labeled_token: string
+  labeled_share: string | null
+}
+
+export type OutflowSensitivityCohort = {
+  events: number
+  tokens: string[]
+  by_window: Record<string, OutflowSensitivityWindow>
+  excluding_hot_wallet?: {
+    address: string
+    events: number
+    by_window: Record<string, OutflowSensitivityWindow>
+  }
+}
+
+export type OutflowSensitivity = {
+  schema_version: string
+  generated_at_utc: string
+  decimals: number
+  windows: string[]
+  cohorts: Record<string, OutflowSensitivityCohort>
+  source: { path: string; sha256: string; query: string; sql_sha256: string | null; execution_id: string }
+  file: { path: string; sha256: string | null }
+}
+
 export type CourtDocket = {
   docket_id: number
   case_name: string
@@ -437,6 +468,7 @@ export type Expansion = {
   tracker_coverage: TrackerCoverage | null
   sanctions_multi_list: SanctionsMultiList | null
   court_dockets: CourtDockets | null
+  outflow_sensitivity: OutflowSensitivity | null
   warnings: string[]
   sources: { path: string; present: boolean; sha256: string | null }[]
 }

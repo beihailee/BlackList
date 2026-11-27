@@ -89,6 +89,15 @@ STATIC = {
         "data/observations/expansion/exchange_outflows.csv", "text/csv; charset=utf-8"
     ),
     "/tron-aligned-events.csv": ("data/observations/tron-aligned/events.csv", "text/csv; charset=utf-8"),
+    "/outflow-sensitivity.json": (
+        "data/observations/expansion/outflow_window_sensitivity.json", "application/json; charset=utf-8"
+    ),
+    "/outflow-sensitivity.csv": (
+        "data/observations/expansion/outflow_window_sensitivity.csv", "text/csv; charset=utf-8"
+    ),
+    "/docs/outflow-window-sensitivity.md": (
+        "docs/outflow-window-sensitivity.md", "text/plain; charset=utf-8"
+    ),
     "/court-dockets.json": (
         "data/observations/expansion/court_dockets.json", "application/json; charset=utf-8"
     ),
