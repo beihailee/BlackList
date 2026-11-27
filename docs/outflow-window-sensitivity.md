@@ -13,7 +13,7 @@ A11 要求做敏感性分析，而此前只有 1 天 / 7 天两个固定窗口�
 ## 2. 方法
 
 ```bash
-cd BlackList_最终交付版
+cd BlackList_v3
 # 1) 跑 Dune（202 个事件 × 6 个窗口）
 export DUNE_API_KEY=...
 python3 scripts/fetch_dune_sql.py --sql-file docs/dune-sql/outflow_window_sensitivity.sql \

@@ -2,6 +2,8 @@
 
 MSBD5017 Topic 8 · PENG Beining, CHANG Juxiao, LI Mingzheng
 
+> **v3（2026-11-28）**：在队友交付的 v2 基线之上补齐扩展层——Base/Arbitrum 事件与截止余额、9,680 条交易所标签、冻结前定向流出与 6 个窗口的敏感性、多名单制裁、30 宗法院 docket、TronScan 双向对账、转账图聚类，并接入看板「链上扩展」页与总览页。完整变更清单见 [docs/v3-changelog.md](docs/v3-changelog.md)；v2 交付包保持不动。
+
 > **English Quick Start (for graders & reviewers)**
 > - **Final empirical report**: [docs/final-report.html](docs/final-report.html) ([Markdown](docs/final-report.md))
 > - **Offline verification & tests** (Python 3.10+, stdlib only):

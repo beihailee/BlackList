@@ -15,7 +15,7 @@
 ## 2. 方法
 
 ```bash
-cd BlackList_最终交付版
+cd BlackList_v3
 set -a; source .env; set +a
 
 # 1) Arbitrum 全量重取（Etherscan V2，免费额度内）

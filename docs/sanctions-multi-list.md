@@ -17,7 +17,7 @@ C3 的遗留缺口是"只有 OFAC 一个制裁体系"。要把 EU / UK / UN / �
 ## 2. 方法
 
 ```bash
-cd BlackList_最终交付版
+cd BlackList_v3
 python3 scripts/fetch_sanctions_wallets.py          # 下载 ~384MB 并在流式写盘时算 SHA-256
 python3 scripts/compare_sanctions_lists.py          # 与我们每条链的地址集匹配
 ```

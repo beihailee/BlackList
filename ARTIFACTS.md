@@ -45,3 +45,9 @@ python3 scripts/dashboard.py --port 8778    # 离线看板
 
 - 数据包版权/许可遵循仓库根目录 `LICENSE`（仅课程评审与非商业学术研究复用）。
 - 本节记录的 sha256 用于校验数据包未被改动；换包须更新本文件。
+
+## v3 版本（2026-11-28）
+
+- 当前工作版本是 **`pj/BlackList_v3/`**（git 工作树，tag `v3.0.0`）：在 v2 交付内容之上增加扩展层（Base/Arbitrum 事件与截止余额、交易所标签、冻结前定向流出、窗口敏感性、多名单制裁、法院 docket、tracker 对账、转账图聚类）与看板「链上扩展」页。
+- 上面登记的 `BlackList_最终交付版.zip`（76,827,872 bytes，sha256 `2bff36f8…`）**保持原样**，是 v2 的冻结快照；v3 的变更清单与验证命令见 [docs/v3-changelog.md](docs/v3-changelog.md)。
+- `data/` 仍不入库；v3 新增的观测产物在 `data/observations/expansion/`、`data/raw/{exchange_labels,sanctions,courtlistener}/`。

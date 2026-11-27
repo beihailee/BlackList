@@ -15,7 +15,7 @@ C5 要求把我们的计数与主流公开 tracker 对账。此前两个遗留�
 ## 2. 方法
 
 ```bash
-cd BlackList_最终交付版
+cd BlackList_v3
 set -a; source .env; set +a     # 需要 TRONSCAN_API_KEY
 
 python3 scripts/collect_tracker_snapshots.py --source tronscan_blacklist

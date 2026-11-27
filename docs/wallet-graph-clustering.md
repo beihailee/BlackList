@@ -19,7 +19,7 @@ C1 的最后缺口是"没有转账图/社区发现聚类"。本轮做**共同对
 ## 2. 方法
 
 ```bash
-cd BlackList_最终交付版
+cd BlackList_v3
 # 1) Dune（105 种子 × 7 天窗口，返回 >=2 种子共享的对手方）
 export DUNE_API_KEY=...
 python3 scripts/fetch_dune_sql.py --sql-file docs/dune-sql/wallet_graph_shared_counterparties.sql \

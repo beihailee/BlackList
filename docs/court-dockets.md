@@ -15,7 +15,7 @@ C4 的遗留缺口是"只有 6 宗手工整理的案例，没有系统化 docket
 ## 2. 方法
 
 ```bash
-cd BlackList_最终交付版
+cd BlackList_v3
 set -a; source .env; set +a     # 需要 COURTLISTENER_API_TOKEN
 python3 scripts/collect_courtlistener_dockets.py --max-dockets 30 --max-docs 40
 ```
