@@ -14,10 +14,11 @@
 | `outflows` | OFAC 匹配起点与 2026-10-29 集群的 1 天/7 天流出、剔除热钱包口径、逐事件明细、执行 ID |
 | `tracker_cross_check` | BlockSec USDT/USDC 固定快照的 chain_id 分布（仅最近 100 条，不可与全量直接比较） |
 | `tron_crosscheck` | TronGrid 重取的同窗 TRON USDT 事件（9,013 条）、回执抽样、窗口覆盖与文档基准对照（`config/aligned_study_reference.json`） |
+| `second_source` | 第二提供方复核：Arbitrum 经 Etherscan V2 全量 521/521 一致、Base 经 Tenderly 分层抽样 66/66 一致；含方式、提供方、缺失/差异数与限制说明 |
 | `sources` | 每个输入文件的路径、是否存在、实际 SHA-256 |
 | `warnings` | 缺失文件或摘要不一致的可读提示 |
 
-新增静态下载端点：`/base-events.csv`、`/arbitrum-events.csv`、`/base-cutoff-balances.csv`、`/arbitrum-cutoff-balances.csv`、`/exchange-labels.csv`、`/exchange-outflows.csv`、`/expansion-overview.json`、`/tron-aligned-events.csv`、`/tron-receipt-sample.csv`、`/tron-aligned-summary.json`。
+新增静态下载端点：`/base-events.csv`、`/arbitrum-events.csv`、`/base-cutoff-balances.csv`、`/arbitrum-cutoff-balances.csv`、`/exchange-labels.csv`、`/exchange-outflows.csv`、`/expansion-overview.json`、`/tron-aligned-events.csv`、`/tron-receipt-sample.csv`、`/tron-aligned-summary.json`、`/second-source-differences.csv`、`/second-source-comparison.json`。
 
 ## 2. 数据来源与生成顺序
 
@@ -56,6 +57,18 @@ python3 scripts/backfill_tron_usdt.py --start 2024-01-01T00:00:00Z --end 2026-10
 ```
 
 重取结果 9,013 条（加黑 8,064 / 移除 949）与 `docs/aligned-study.md` 的 TRON 计数逐项一致，回执抽样 16/16 `match`；文档基准放在 `config/aligned_study_reference.json`（记出处，仅作对照）。详见 [TRON 同窗重取与文档基准核对](tron-grid-verification.md)。
+
+### 2.2 第二来源复核
+
+```bash
+set -a; source .env; set +a
+python3 scripts/backfill_evm_usdc.py --chain arbitrum --logs-source etherscan \
+  --etherscan-chunk-blocks 20000000 --rpc "$ARBITRUM_RPC_URL" \
+  --output data/observations/expansion/second_source/arbitrum-etherscan
+python3 scripts/verify_evm_second_source.py --chains arbitrum,base
+```
+
+Arbitrum 用 Etherscan V2 全量重取后逐条对照（521/521 一致）；Base 因免费 RPC 的 `eth_getLogs` 区间限制（Alchemy/BlastAPI 10 区块、drpc 100、Tenderly 无 key 1000）改为分层抽样，本次 66/66 命中。详见 [单一来源复核](second-source-verification.md)。
 
 ## 3. 口径要点
 

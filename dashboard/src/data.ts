@@ -268,6 +268,29 @@ export type TronCrosscheck = {
   }
 }
 
+export type SecondSourceChain = {
+  mode: "full" | "stratified_sample" | null
+  provider: string | null
+  primary_events: number | null
+  second_events: number | null
+  sampled: number | null
+  matched: number | null
+  missing_in_second: number | null
+  field_mismatch_keys: number | null
+  identical: boolean | null
+  limitations: string | null
+  primary_sha256: string | null
+  second_sha256: string | null
+}
+
+export type SecondSource = {
+  schema_version: string
+  generated_at_utc: string
+  chains: Record<string, SecondSourceChain>
+  all_identical: boolean
+  source: { path: string; sha256: string | null }
+}
+
 export type ExpansionTrackerSnapshot = {
   source: string
   source_name: string
@@ -297,6 +320,7 @@ export type Expansion = {
   outflows: ExpansionOutflows | null
   tracker_cross_check: ExpansionTrackerSnapshot[] | null
   tron_crosscheck: TronCrosscheck | null
+  second_source: SecondSource | null
   warnings: string[]
   sources: { path: string; present: boolean; sha256: string | null }[]
 }

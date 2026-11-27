@@ -172,6 +172,28 @@ def fixture_root(temp: Path, *, with_ethereum: bool = False, declare_integrity: 
         "method": {"scope": "direct transfers only"},
     })
 
+    write_json(root / "data/observations/expansion/second_source/comparison.json", {
+        "schema_version": "evm_second_source.v1",
+        "generated_at_utc": "2026-11-27T12:40:00+00:00",
+        "chains": {
+            "arbitrum": {
+                "provider": "Etherscan API V2 (chainid 42161)",
+                "primary": {"path": "data/observations/arbitrum/events.csv", "sha256": "a" * 64, "events": 1},
+                "second": {"path": "data/observations/expansion/second_source/arbitrum-etherscan/events.csv",
+                           "sha256": "b" * 64, "events": 1},
+                "agreement": {"mode": "full", "primary_events": 1, "second_events": 1, "matched": 1,
+                              "missing_in_second": 0, "field_mismatch_keys": 0, "field_mismatch_rows": 0,
+                              "extra_in_second": 0, "identical": True},
+            },
+            "base": {
+                "provider": "https://base.gateway.tenderly.co",
+                "agreement": {"mode": "stratified_sample", "primary_events": 4, "sampled": 2, "matched": 2,
+                              "missing_in_second": 0, "field_mismatch_keys": 0, "identical": True},
+                "limitations": "免费 RPC 的 eth_getLogs 区间上限使全量重扫不现实，Base 采用分层抽样",
+            },
+        },
+    })
+
     write_json(root / "data/observations/trackers/manifest.json", {
         "snapshots": [{
             "source": "blocksec_usdc", "source_name": "BlockSec USDC Freeze Tracker",
@@ -355,6 +377,71 @@ class TronCrosscheckTest(unittest.TestCase):
             payload = build(fixture_root(Path(td), with_tron=False), use_cache=False)
         self.assertIsNone(payload["tron_crosscheck"])
         self.assertTrue(any("tron: 未找到 TronGrid 同窗重取结果" in warning for warning in payload["warnings"]))
+
+
+class SecondSourceTest(unittest.TestCase):
+    def test_second_source_block_reads_full_and_sampled_checks(self):
+        with tempfile.TemporaryDirectory() as td:
+            payload = build(fixture_root(Path(td)), use_cache=False)
+        block = payload["second_source"]
+        self.assertTrue(block["all_identical"])
+        arbitrum = block["chains"]["arbitrum"]
+        self.assertEqual((arbitrum["mode"], arbitrum["matched"], arbitrum["second_events"]), ("full", 1, 1))
+        base = block["chains"]["base"]
+        self.assertEqual((base["mode"], base["sampled"], base["identical"]), ("stratified_sample", 2, True))
+        self.assertIn("分层抽样", base["limitations"])
+        self.assertEqual(len(block["source"]["sha256"]), 64)
+
+    def test_second_source_mismatch_is_flagged(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = fixture_root(Path(td))
+            path = root / "data/observations/expansion/second_source/comparison.json"
+            data = json.loads(path.read_text(encoding="utf-8"))
+            data["chains"]["arbitrum"]["agreement"]["identical"] = False
+            data["chains"]["arbitrum"]["agreement"]["missing_in_second"] = 3
+            path.write_text(json.dumps(data), encoding="utf-8")
+            payload = build(root, use_cache=False)
+        self.assertFalse(payload["second_source"]["all_identical"])
+        self.assertTrue(any("与第二来源不一致" in warning for warning in payload["warnings"]))
+
+    def test_full_compare_flags_missing_extra_and_field_mismatch(self):
+        from verify_evm_second_source import compare_full
+
+        primary = {("0x" + "a" * 64, 1): {"address": ADDRESS_A, "event_type": "freezing", "block_number": 10,
+                                          "block_time_utc": "2024-01-05T00:00:00Z", "contract": "0x" + "f" * 40}}
+        identical = dict(primary)
+        agreement, differences = compare_full(primary, identical, "arbitrum")
+        self.assertTrue(agreement["identical"])
+        self.assertEqual((agreement["matched"], agreement["missing_in_second"]), (1, 0))
+
+        changed = {("0x" + "a" * 64, 1): {**primary[("0x" + "a" * 64, 1)], "block_number": 11}}
+        agreement, differences = compare_full(primary, changed, "arbitrum")
+        self.assertFalse(agreement["identical"])
+        self.assertEqual(agreement["field_mismatch_keys"], 1)
+        self.assertEqual(differences[0]["field"], "block_number")
+
+        agreement, differences = compare_full(primary, {}, "arbitrum")
+        self.assertEqual(agreement["missing_in_second"], 1)
+
+        extra = {("0x" + "b" * 64, 0): primary[("0x" + "a" * 64, 1)]}
+        agreement, differences = compare_full(primary, extra, "arbitrum")
+        self.assertEqual(agreement["extra_in_second"], 1)
+        self.assertEqual(agreement["missing_in_second"], 1)
+
+    def test_stratified_sample_is_monthly_and_deterministic(self):
+        from verify_evm_second_source import stratified_sample
+
+        rows = []
+        for month, count in (("2024-01", 5), ("2024-02", 3)):
+            for index in range(count):
+                rows.append({"transaction_hash": f"0x{index:064x}", "log_index": index,
+                             "block_number": 100 + index, "block_time_utc": f"{month}-05T00:00:00Z"})
+        first = stratified_sample(rows, per_month=2, limit=0)
+        self.assertEqual(len(first), 4)
+        self.assertEqual(stratified_sample(rows, per_month=2, limit=0), first)
+        self.assertEqual({row["block_time_utc"][:7] for row in first}, {"2024-01", "2024-02"})
+        self.assertEqual(len(stratified_sample(rows, per_month=99, limit=0)), len(rows))
+        self.assertEqual(len(stratified_sample(rows, per_month=2, limit=3)), 3)
 
 
 class OutflowImporterTest(unittest.TestCase):

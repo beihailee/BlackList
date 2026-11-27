@@ -85,6 +85,7 @@ export function ExpansionView({ data, onSearchAddress }: { data: Overview; onSea
   const labels = expansion.exchange_labels
   const outflows = expansion.outflows
   const tron = expansion.tron_crosscheck
+  const second = expansion.second_source
   const ofac = outflows?.cohorts.ofac_matched_starts
   const cluster = outflows?.cohorts.oct29_2026_cluster
   const clusterRest = cluster?.excluding_hot_wallet
@@ -329,6 +330,74 @@ export function ExpansionView({ data, onSearchAddress }: { data: Overview; onSea
             <p className="footnote">
               {tron.source.note}。重取结果与交付版同窗数据集逐项一致说明计数可复现、回执可核验；
               TRON 的<strong>任意历史区块余额</strong>仍不可得（公开节点只执行最新合约状态），因此不做期末余额推断。
+            </p>
+          </div>
+        </section>
+      )}
+
+      {second && (
+        <section className="panel">
+          <div className="panel-head">
+            <div>
+              <h2>单一来源复核：第二提供方对照</h2>
+              <p>
+                Dune 导入的 Base / Arbitrum 事件原先只有一个来源。此处用独立提供方复核：
+                Arbitrum 全量重取逐条比对，Base 采用分层抽样（免费 RPC 限制 eth_getLogs 区间）。
+              </p>
+            </div>
+            <div className="view-actions">
+              <span className={`pill-tag ${second.all_identical ? "ok" : "warn"}`}>
+                {second.all_identical ? "全部一致" : "存在差异"}
+              </span>
+              <a className="btn-outline" href="/docs/second-source-verification.md" target="_blank" rel="noreferrer">
+                <FileText size={14} aria-hidden />口径与边界
+              </a>
+              <a className="btn-outline" href="/second-source-differences.csv" download>
+                <ArrowDownToLine size={14} aria-hidden />差异明细
+              </a>
+            </div>
+          </div>
+          <div className="panel-body">
+            <div className="table-wrap">
+              <table className="data-table compact">
+                <thead>
+                  <tr>
+                    <th>链</th>
+                    <th>方式</th>
+                    <th>第二提供方</th>
+                    <th className="num">主来源事件</th>
+                    <th className="num">复核量</th>
+                    <th className="num">匹配</th>
+                    <th className="num">缺失 / 差异</th>
+                    <th>结论</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {Object.entries(second.chains).map(([chain, row]) => (
+                    <tr key={chain}>
+                      <td><strong>{CHAIN_META[chain as "base" | "arbitrum"]?.label ?? chain}</strong></td>
+                      <td>{row.mode === "full" ? "全量逐条" : "分层抽样"}</td>
+                      <td className="mono" style={{ fontSize: "0.72rem" }}>{row.provider ?? "—"}</td>
+                      <td className="num">{formatNumber(row.primary_events)}</td>
+                      <td className="num">{row.mode === "full" ? formatNumber(row.second_events) : formatNumber(row.sampled)}</td>
+                      <td className="num"><strong>{formatNumber(row.matched)}</strong></td>
+                      <td className="num">
+                        {formatNumber(row.missing_in_second)}
+                        <span className="muted"> / {formatNumber(row.field_mismatch_keys)}</span>
+                      </td>
+                      <td>
+                        <span className={`pill-tag ${row.identical ? "ok" : "warn"}`}>
+                          {row.identical ? "一致" : "不一致"}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <p className="footnote">
+              {Object.values(second.chains).map((row) => row.limitations).filter(Boolean)[0] ??
+                "免费额度内的独立提供方复核；两个来源的逐条记录与 SHA-256 见 comparison.json。"}
             </p>
           </div>
         </section>

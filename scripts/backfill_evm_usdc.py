@@ -131,6 +131,22 @@ def etherscan_get(params: dict) -> dict:
         return json.load(response)
 
 
+def resolve_log_index(rpc: Http, log: dict) -> int:
+    """Etherscan occasionally returns an empty ``logIndex`` ("0x"); ask the receipt."""
+    raw = str(log.get("logIndex") or "").strip().lower()
+    if raw not in ("", "0x"):
+        return number(raw)
+    receipt = rpc_call(rpc, "eth_getTransactionReceipt", [log["transactionHash"]])
+    if not receipt or not receipt.get("logs"):
+        raise RuntimeError("missing logIndex and no receipt logs available")
+    for entry in receipt["logs"]:
+        if (str(entry.get("address", "")).lower() == str(log.get("address", "")).lower()
+                and [t.lower() for t in entry.get("topics", [])] == [t.lower() for t in log.get("topics", [])]
+                and str(entry.get("data", "")).lower() == str(log.get("data", "")).lower()):
+            return number(entry["logIndex"])
+    raise RuntimeError("missing logIndex could not be resolved from the receipt")
+
+
 def fetch_logs_etherscan(chain: dict, first: int, last: int, api_key: str,
                          chunk_blocks: int = 2_000_000) -> list[dict]:
     """Fetch logs via Etherscan V2 (one free key works across supported chains)."""
@@ -182,6 +198,12 @@ def main() -> None:
     parser.add_argument("--rpc", default="", help="override RPC URL (else env / config)")
     parser.add_argument("--page-blocks", type=int, default=0)
     parser.add_argument("--pace", type=float, default=0.25, help="seconds between RPC calls")
+    parser.add_argument("--logs-source", choices=("auto", "rpc", "etherscan"), default="auto",
+                        help="auto = 有 ETHERSCAN_API_KEY 时走 Etherscan V2，否则走 RPC")
+    parser.add_argument("--etherscan-key", default=os.getenv("ETHERSCAN_API_KEY", ""),
+                        help="Etherscan V2 key（默认读 ETHERSCAN_API_KEY）")
+    parser.add_argument("--etherscan-chunk-blocks", type=int, default=2_000_000,
+                        help="Etherscan 每页区块跨度（免费版实测 1 亿区块仍可返回）")
     parser.add_argument("--output", type=Path, default=None)
     args = parser.parse_args()
 
@@ -195,7 +217,7 @@ def main() -> None:
     # Some public gateways reject non-browser user agents; keep a descriptive UA
     # while remaining compatible with the public endpoints used for the spike.
     rpc = Http(rpc_url, headers={"User-Agent": "Mozilla/5.0 (BlackListResearch/1.0)"})
-    header_url = chain.get("header_rpc") or rpc_url
+    header_url = args.rpc or chain.get("header_rpc") or rpc_url
     header_rpc = Http(header_url, headers={"User-Agent": "Mozilla/5.0 (BlackListResearch/1.0)"})
     head = number(rpc_call(header_rpc, "eth_blockNumber", []))
     start_ts, end_ts = parse_utc(args.start), parse_utc(args.end)
@@ -218,7 +240,8 @@ def main() -> None:
 
     print(f"{args.chain}: head={head} window blocks={start_block}..{end_block} page={page_blocks} logs_source={logs_source}")
     if logs_source == "etherscan":
-        logs = fetch_logs_etherscan(chain, start_block, end_block, etherscan_key)
+        logs = fetch_logs_etherscan(chain, start_block, end_block, etherscan_key,
+                                    chunk_blocks=max(2_000, args.etherscan_chunk_blocks))
     else:
         logs = fetch_logs(rpc, chain, start_block, end_block, page_blocks)
     print(f"{args.chain}: fetched {len(logs)} candidate logs")
@@ -242,15 +265,20 @@ def main() -> None:
         word = topics[1].removeprefix("0x") if len(topics) > 1 else ""
         if len(word) != 64 or word[:24] != "0" * 24:
             raise RuntimeError("malformed blacklist address word")
-        key = (log["transactionHash"].lower(), number(log["logIndex"]))
+        key = (log["transactionHash"].lower(), resolve_log_index(rpc, log))
         if key in seen:
             raise RuntimeError("duplicate log")
         seen.add(key)
+        stamp = log.get("timeStamp")
+        if stamp is not None and str(stamp).strip():
+            # Etherscan V2 的日志自带秒级 timeStamp：直接用同一提供方的值，省掉逐块时间查询
+            timestamps[block_number] = (iso(number(stamp)), number(stamp), str(log.get("blockHash") or "").lower())
         if block_number not in timestamps:
             block = block_by_number(rpc, block_number)
-            timestamps[block_number] = (iso(number(block["timestamp"])), number(block["timestamp"]))
+            timestamps[block_number] = (iso(number(block["timestamp"])), number(block["timestamp"]),
+                                        str(block.get("hash") or "").lower())
             sleep(0.02)
-        block_time_utc, _ = timestamps[block_number]
+        block_time_utc, _, block_hash = timestamps[block_number]
         event_type = next(name for name, topic in chain["topics"].items() if topic == topics[0])
         rows.append({
             "chain": chain["chain"],
@@ -260,10 +288,10 @@ def main() -> None:
             "event_type": event_type,
             "address": address(word[-40:]),
             "block_number": str(block_number),
-            "block_hash": str(log.get("blockHash") or header_hash).lower(),
+            "block_hash": str(log.get("blockHash") or block_hash).lower(),
             "block_time_utc": block_time_utc,
             "transaction_hash": log["transactionHash"].lower(),
-            "log_index": str(number(log["logIndex"])),
+            "log_index": str(key[1]),
             "topics": json.dumps(topics, separators=(",", ":")),
             "data": str(log.get("data", "")).lower(),
             "source_rpc": ETHERSCAN_V2 if logs_source == "etherscan" else rpc_url.rstrip("/"),

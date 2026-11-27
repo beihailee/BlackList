@@ -89,6 +89,15 @@ STATIC = {
         "data/observations/expansion/exchange_outflows.csv", "text/csv; charset=utf-8"
     ),
     "/tron-aligned-events.csv": ("data/observations/tron-aligned/events.csv", "text/csv; charset=utf-8"),
+    "/second-source-differences.csv": (
+        "data/observations/expansion/second_source/differences.csv", "text/csv; charset=utf-8"
+    ),
+    "/second-source-comparison.json": (
+        "data/observations/expansion/second_source/comparison.json", "application/json; charset=utf-8"
+    ),
+    "/docs/second-source-verification.md": (
+        "docs/second-source-verification.md", "text/plain; charset=utf-8"
+    ),
     "/tron-receipt-sample.csv": ("data/observations/tron-aligned/receipt_sample.csv", "text/csv; charset=utf-8"),
     "/tron-aligned-summary.json": ("data/observations/tron-aligned/summary.json", "application/json; charset=utf-8"),
     "/docs/expansion-dashboard.md": ("docs/expansion-dashboard.md", "text/plain; charset=utf-8"),

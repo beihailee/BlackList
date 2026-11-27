@@ -53,6 +53,7 @@ SEC = {
     "tron_summary": Path("data/observations/tron-aligned/summary.json"),
     "tron_receipts": Path("data/observations/tron-aligned/receipt_sample.csv"),
     "aligned_reference": Path("config/aligned_study_reference.json"),
+    "second_source": Path("data/observations/expansion/second_source/comparison.json"),
     "ethereum_logs": Path("data/observations/ethereum-study/ethereum-logs.json"),
 }
 
@@ -457,6 +458,39 @@ def tron_crosscheck_block(root: Path) -> dict | None:
     }
 
 
+def second_source_block(root: Path) -> dict | None:
+    """Single-source gap: full (Arbitrum) and sampled (Base) second-provider checks."""
+    path = root / SEC["second_source"]
+    data = _json(path)
+    if not data:
+        return None
+    chains = {}
+    for chain, block in (data.get("chains") or {}).items():
+        agreement = block.get("agreement") or {}
+        chains[chain] = {
+            "mode": agreement.get("mode"),
+            "provider": block.get("provider"),
+            "primary_events": agreement.get("primary_events"),
+            "second_events": (block.get("second") or {}).get("events"),
+            "sampled": agreement.get("sampled"),
+            "matched": agreement.get("matched"),
+            "missing_in_second": agreement.get("missing_in_second"),
+            "field_mismatch_keys": agreement.get("field_mismatch_keys"),
+            "identical": agreement.get("identical"),
+            "limitations": block.get("limitations"),
+            "primary_sha256": (block.get("primary") or {}).get("sha256"),
+            "second_sha256": (block.get("second") or {}).get("sha256"),
+        }
+    compared = [chain for chain, block in chains.items() if block["identical"] is not None]
+    return {
+        "schema_version": data.get("schema_version"),
+        "generated_at_utc": data.get("generated_at_utc"),
+        "chains": chains,
+        "all_identical": bool(compared) and all(chains[chain]["identical"] for chain in compared),
+        "source": {"path": str(SEC["second_source"]), "sha256": sha256(path) if path.is_file() else None},
+    }
+
+
 def tracker_cross_check(root: Path) -> list[dict] | None:
     manifest = _json(root / SEC["trackers_manifest"])
     if not manifest:
@@ -533,6 +567,7 @@ def build(root: Path | str = ROOT, *, use_cache: bool = True) -> dict:
     outflows = outflows_block(root)
     trackers = tracker_cross_check(root)
     tron_crosscheck = tron_crosscheck_block(root)
+    second_source = second_source_block(root)
     warnings = []
     for chain in CHAINS:
         block = chains[chain]
@@ -552,6 +587,14 @@ def build(root: Path | str = ROOT, *, use_cache: bool = True) -> dict:
         warnings.append("outflows: 未找到 canonical 摘要（先运行 scripts/import_dune_exchange_outflows.py）")
     if trackers is None:
         warnings.append("trackers: 未找到 BlockSec 快照 manifest")
+    if second_source is None:
+        warnings.append("second_source: 未找到第二来源复核结果"
+                        "（scripts/verify_evm_second_source.py）")
+    else:
+        failing = [chain for chain, block in second_source["chains"].items()
+                   if block["identical"] is False]
+        if failing:
+            warnings.append(f"second_source: {', '.join(failing)} 与第二来源不一致，见 comparison.json")
     if tron_crosscheck is None:
         warnings.append("tron: 未找到 TronGrid 同窗重取结果"
                         "（scripts/backfill_tron_usdt.py --output data/observations/tron-aligned）")
@@ -568,6 +611,7 @@ def build(root: Path | str = ROOT, *, use_cache: bool = True) -> dict:
         "outflows": outflows,
         "tracker_cross_check": trackers,
         "tron_crosscheck": tron_crosscheck,
+        "second_source": second_source,
         "warnings": warnings,
         "sources": [
             {
@@ -617,6 +661,9 @@ def main() -> None:
         for cohort, data in (outflows.get("cohorts") or {}).items():
             window = data["windows"]["1d"]
             print(f"outflows {cohort}: {data['events']} events, 1d labeled share {window['labeled_share']}")
+        second = payload.get("second_source") or {}
+        for chain, block in (second.get("chains") or {}).items():
+            print(f"second-source {chain}: {block['mode']} matched={block['matched']} identical={block['identical']}")
         tron = payload.get("tron_crosscheck") or {}
         if tron:
             comparison = tron.get("comparison") or {}
