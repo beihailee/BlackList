@@ -87,6 +87,7 @@ export function ExpansionView({ data, onSearchAddress }: { data: Overview; onSea
   const tron = expansion.tron_crosscheck
   const second = expansion.second_source
   const trackerCoverage = expansion.tracker_coverage
+  const sanctions = expansion.sanctions_multi_list
   const blocksecSnapshots = (expansion.tracker_cross_check ?? []).filter(
     (snapshot) => Object.keys(snapshot.by_event_type ?? {}).length > 0,
   )
@@ -746,6 +747,71 @@ export function ExpansionView({ data, onSearchAddress }: { data: Overview; onSea
             <p className="footnote">
               快照 {trackerCoverage.tracker.path}（SHA-256 {trackerCoverage.tracker.sha256.slice(0, 16)}…）；
               覆盖按交易哈希匹配、未做地址/金额二次校验；追踪器口径随快照变化，结论只绑定这一次快照。
+            </p>
+          </div>
+        </section>
+      )}
+
+      {sanctions && (
+        <section className="panel">
+          <div className="panel-head">
+            <div>
+              <h2>多名单制裁匹配（OpenSanctions 快照）</h2>
+              <p>
+                交付版的匹配只用了 OFAC。这里用 OpenSanctions 聚合快照（US OFAC / UK FCDO / IL MOD /
+                JP MOF / FR Trésor 等）按地址精确匹配，量化"只看 OFAC"漏掉了多少。
+              </p>
+            </div>
+            <div className="view-actions">
+              <span className="pill-tag ok">快照 {formatNumber(sanctions.source.wallets)} 个钱包地址</span>
+              <a className="btn-outline" href="/docs/sanctions-multi-list.md" target="_blank" rel="noreferrer">
+                <FileText size={14} aria-hidden />口径与边界
+              </a>
+              <a className="btn-outline" href="/sanctions-multi-list-matches.csv" download>
+                <ArrowDownToLine size={14} aria-hidden />命中明细
+              </a>
+            </div>
+          </div>
+          <div className="panel-body">
+            <div className="table-wrap">
+              <table className="data-table compact">
+                <thead>
+                  <tr>
+                    <th>链</th>
+                    <th className="num">地址数</th>
+                    <th className="num">命中任意名单</th>
+                    <th className="num">其中 OFAC</th>
+                    <th className="num">仅非 OFAC</th>
+                    <th className="num">命中率</th>
+                    <th>主要名单</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {Object.entries(sanctions.chains).map(([chain, row]) => (
+                    <tr key={chain}>
+                      <td><strong>{CHAIN_META[chain as "base" | "arbitrum"]?.label ?? ({ ethereum: "Ethereum", tron: "TRON" } as Record<string, string>)[chain] ?? chain}</strong></td>
+                      <td className="num">{formatNumber(row.addresses)}</td>
+                      <td className="num"><strong>{formatNumber(row.matched_any)}</strong></td>
+                      <td className="num">{formatNumber(row.matched_ofac)}</td>
+                      <td className="num">
+                        <strong style={{ color: row.matched_only_other_lists ? "var(--warn)" : undefined }}>
+                          {formatNumber(row.matched_only_other_lists)}
+                        </strong>
+                      </td>
+                      <td className="num">{row.matched_share_pct == null ? "—" : `${row.matched_share_pct}%`}</td>
+                      <td className="mono" style={{ fontSize: "0.7rem" }}>
+                        {Object.entries(row.by_list).slice(0, 3).map(([name, count]) => `${name}: ${count}`).join(" · ")}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <p className="footnote">
+              快照 {utc(sanctions.source.retrieved_at_utc)}，来源 {sanctions.source.url ?? "—"}，SHA-256{" "}
+              <span className="mono">{(sanctions.source.raw_sha256 ?? "").slice(0, 16)}…</span>。
+              按地址精确匹配（TRON 先转 Base58Check）；"仅非 OFAC"包含 IL MOD 反恐融资钱包清单
+              （属政府限制/扣押名单，不等同 OFAC 制裁），结论只做描述、不推断法律状态。
             </p>
           </div>
         </section>

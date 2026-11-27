@@ -15,10 +15,12 @@
 | `tracker_cross_check` | BlockSec USDT/USDC 固定快照的 chain_id 分布（仅最近 100 条，不可与全量直接比较） |
 | `tron_crosscheck` | TronGrid 重取的同窗 TRON USDT 事件（9,013 条）、回执抽样、窗口覆盖与文档基准对照（`config/aligned_study_reference.json`） |
 | `second_source` | 第二提供方复核：Arbitrum 经 Etherscan V2 全量 521/521 一致、Base 经 Tenderly 分层抽样 66/66 一致；含方式、提供方、缺失/差异数与限制说明 |
+| `tracker_coverage` | TronScan 固定快照的双向覆盖：我们 8,064 加黑中 7,128 被收录（88.39%）、追踪器窗口内 7,128 行全部在我们表内（反方向 0）、按年拆解 |
+| `sanctions_multi_list` | OpenSanctions 聚合快照的地址级多名单匹配：每链命中数、OFAC 与非 OFAC 分解（TRON 574 条仅非 OFAC） |
 | `sources` | 每个输入文件的路径、是否存在、实际 SHA-256 |
 | `warnings` | 缺失文件或摘要不一致的可读提示 |
 
-新增静态下载端点：`/base-events.csv`、`/arbitrum-events.csv`、`/base-cutoff-balances.csv`、`/arbitrum-cutoff-balances.csv`、`/exchange-labels.csv`、`/exchange-outflows.csv`、`/expansion-overview.json`、`/tron-aligned-events.csv`、`/tron-receipt-sample.csv`、`/tron-aligned-summary.json`、`/second-source-differences.csv`、`/second-source-comparison.json`。
+新增静态下载端点：`/base-events.csv`、`/arbitrum-events.csv`、`/base-cutoff-balances.csv`、`/arbitrum-cutoff-balances.csv`、`/exchange-labels.csv`、`/exchange-outflows.csv`、`/expansion-overview.json`、`/tron-aligned-events.csv`、`/tron-receipt-sample.csv`、`/tron-aligned-summary.json`、`/second-source-differences.csv`、`/second-source-comparison.json`、`/tracker-coverage.json`、`/tracker-coverage-evidence.csv`、`/sanctions-multi-list.json`、`/sanctions-multi-list-matches.csv`。
 
 ## 2. 数据来源与生成顺序
 

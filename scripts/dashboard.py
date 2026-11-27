@@ -89,6 +89,13 @@ STATIC = {
         "data/observations/expansion/exchange_outflows.csv", "text/csv; charset=utf-8"
     ),
     "/tron-aligned-events.csv": ("data/observations/tron-aligned/events.csv", "text/csv; charset=utf-8"),
+    "/sanctions-multi-list.json": (
+        "data/observations/expansion/sanctions_multi_list.json", "application/json; charset=utf-8"
+    ),
+    "/sanctions-multi-list-matches.csv": (
+        "data/observations/expansion/sanctions_multi_list_matches.csv", "text/csv; charset=utf-8"
+    ),
+    "/docs/sanctions-multi-list.md": ("docs/sanctions-multi-list.md", "text/plain; charset=utf-8"),
     "/tracker-coverage.json": (
         "data/observations/expansion/tracker_coverage.json", "application/json; charset=utf-8"
     ),

@@ -214,6 +214,26 @@ def fixture_root(temp: Path, *, with_ethereum: bool = False, declare_integrity: 
         "evidence": {"rows": 2, "csv": "data/observations/expansion/tracker_coverage_evidence.csv"},
     })
 
+    write_json(root / "data/observations/expansion/sanctions_multi_list.json", {
+        "schema_version": "sanctions_multi_list.v1",
+        "generated_at_utc": "2026-11-27T12:50:00+00:00",
+        "source": {"url": "https://data.opensanctions.org/datasets/latest/sanctions/entities.ftm.json",
+                   "retrieved_at_utc": "2026-11-27T12:47:42Z", "raw_sha256": "e" * 64,
+                   "csv": "data/raw/sanctions/sanctions_crypto_wallets.csv", "csv_sha256": "f" * 64,
+                   "wallets": 100, "evm_wallets": 10, "tron_wallets": 90,
+                   "by_dataset": {"us_ofac_sdn": 50, "il_mod_crypto": 40}},
+        "chains": {
+            "ethereum": {"addresses": 1000, "matched_any": 5, "matched_ofac": 4,
+                         "matched_only_other_lists": 1, "matched_share_pct": 0.5,
+                         "by_list": {"us_ofac_sdn": 4, "il_mod_crypto": 1}},
+            "tron": {"addresses": 2000, "matched_any": 60, "matched_ofac": 20,
+                     "matched_only_other_lists": 40, "matched_share_pct": 3.0,
+                     "by_list": {"us_ofac_sdn": 20, "il_mod_crypto": 40}},
+        },
+        "matches": 65,
+        "evidence": {"csv": "data/observations/expansion/sanctions_multi_list_matches.csv"},
+    })
+
     write_json(root / "data/observations/trackers/manifest.json", {
         "snapshots": [{
             "source": "blocksec_usdc", "source_name": "BlockSec USDC Freeze Tracker",
@@ -514,6 +534,43 @@ class TrackerCoverageTest(unittest.TestCase):
         self.assertEqual(coverage["by_year"]["2024"], {"ours": 2, "matched": 1, "coverage_pct": 50.0})
         self.assertEqual([row["side"] for row in evidence].count("ours_missing"), 1)
         self.assertEqual([row["side"] for row in evidence].count("tracker_unmatched"), 2)
+
+
+class SanctionsMultiListTest(unittest.TestCase):
+    def test_tron_base58_round_trip_matches_known_address(self):
+        from compare_sanctions_lists import tron_hex_to_base58
+
+        self.assertEqual(tron_hex_to_base58("0x" + "a614f803b6fd780986a42c78ec9c7f77e6ded13c"),
+                         "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t")
+
+    def test_compare_separates_ofac_from_other_lists(self):
+        from compare_sanctions_lists import compare
+
+        wallets = {
+            "0x" + "a" * 40: {"lists": {"us_ofac_sdn"}, "caption": "A", "entity_id": "e1"},
+            "0x" + "b" * 40: {"lists": {"il_mod_crypto"}, "caption": "B", "entity_id": "e2"},
+            "T" + "1" * 33: {"lists": {"us_ofac_sdn"}, "caption": "C", "entity_id": "e3"},
+        }
+        addresses = {"ethereum": {"0x" + "a" * 40, "0x" + "b" * 40, "0x" + "c" * 40}}
+        chains, matches = compare(wallets, addresses)
+        self.assertEqual(chains["ethereum"]["addresses"], 3)
+        self.assertEqual(chains["ethereum"]["matched_any"], 2)
+        self.assertEqual(chains["ethereum"]["matched_ofac"], 1)
+        self.assertEqual(chains["ethereum"]["matched_only_other_lists"], 1)
+        self.assertEqual(len(matches), 2)
+
+    def test_block_is_exposed_and_missing_is_warned(self):
+        with tempfile.TemporaryDirectory() as td:
+            payload = build(fixture_root(Path(td)), use_cache=False)
+        block = payload["sanctions_multi_list"]
+        self.assertEqual(block["chains"]["tron"]["matched_only_other_lists"], 40)
+        self.assertEqual(block["source"]["wallets"], 100)
+        with tempfile.TemporaryDirectory() as td:
+            root = fixture_root(Path(td))
+            (root / "data/observations/expansion/sanctions_multi_list.json").unlink()
+            payload = build(root, use_cache=False)
+        self.assertIsNone(payload["sanctions_multi_list"])
+        self.assertTrue(any("sanctions: 未找到多名单匹配结果" in w for w in payload["warnings"]))
 
 
 class OutflowImporterTest(unittest.TestCase):

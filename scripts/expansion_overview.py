@@ -55,6 +55,7 @@ SEC = {
     "aligned_reference": Path("config/aligned_study_reference.json"),
     "second_source": Path("data/observations/expansion/second_source/comparison.json"),
     "tracker_coverage": Path("data/observations/expansion/tracker_coverage.json"),
+    "sanctions_multi": Path("data/observations/expansion/sanctions_multi_list.json"),
     "aligned_events": Path("data/observations/aligned-study/events.csv"),
     "eth_block_times": Path("data/observations/expansion/ethereum_log_times.json"),
     "ethereum_logs": Path("data/observations/ethereum-study/ethereum-logs.json"),
@@ -515,6 +516,16 @@ def second_source_block(root: Path) -> dict | None:
     }
 
 
+def sanctions_multi_list_block(root: Path) -> dict | None:
+    """Address-level match against the aggregated OpenSanctions wallet table."""
+    path = root / SEC["sanctions_multi"]
+    data = _json(path)
+    if not data:
+        return None
+    return {**data, "file": {"path": str(SEC["sanctions_multi"]),
+                             "sha256": sha256(path) if path.is_file() else None}}
+
+
 def tracker_coverage_block(root: Path) -> dict | None:
     """Pinned tracker-vs-ours coverage (TronScan snapshot, both directions)."""
     path = root / SEC["tracker_coverage"]
@@ -603,6 +614,7 @@ def build(root: Path | str = ROOT, *, use_cache: bool = True) -> dict:
     tron_crosscheck = tron_crosscheck_block(root)
     second_source = second_source_block(root)
     tracker_coverage = tracker_coverage_block(root)
+    sanctions_multi = sanctions_multi_list_block(root)
     warnings = []
     for chain in CHAINS:
         block = chains[chain]
@@ -620,6 +632,9 @@ def build(root: Path | str = ROOT, *, use_cache: bool = True) -> dict:
         warnings.append("exchange labels: Ethereum 事件缺失，标签重叠只在 Base/Arbitrum 上计算")
     if outflows is None:
         warnings.append("outflows: 未找到 canonical 摘要（先运行 scripts/import_dune_exchange_outflows.py）")
+    if sanctions_multi is None:
+        warnings.append("sanctions: 未找到多名单匹配结果"
+                        "（scripts/fetch_sanctions_wallets.py + compare_sanctions_lists.py）")
     if tracker_coverage is None:
         warnings.append("tracker_coverage: 未找到 TronScan 覆盖对照"
                         "（scripts/compare_tracker_coverage.py）")
@@ -651,6 +666,7 @@ def build(root: Path | str = ROOT, *, use_cache: bool = True) -> dict:
         "tron_crosscheck": tron_crosscheck,
         "second_source": second_source,
         "tracker_coverage": tracker_coverage,
+        "sanctions_multi_list": sanctions_multi,
         "warnings": warnings,
         "sources": [
             {
@@ -703,6 +719,11 @@ def main() -> None:
         second = payload.get("second_source") or {}
         for chain, block in (second.get("chains") or {}).items():
             print(f"second-source {chain}: {block['mode']} matched={block['matched']} identical={block['identical']}")
+        sm = payload.get("sanctions_multi_list") or {}
+        if sm:
+            print("sanctions: " + ", ".join(f"{chain} {block['matched_any']}/{block['addresses']}"
+                                             f" (non-OFAC {block['matched_only_other_lists']})"
+                                             for chain, block in sm["chains"].items()))
         tc = payload.get("tracker_coverage") or {}
         if tc:
             print(f"tracker-coverage: {tc['coverage']['freezing_coverage_pct']}% "

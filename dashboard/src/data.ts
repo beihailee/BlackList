@@ -283,6 +283,35 @@ export type SecondSourceChain = {
   second_sha256: string | null
 }
 
+export type SanctionsChain = {
+  addresses: number
+  matched_any: number
+  matched_ofac: number
+  matched_only_other_lists: number
+  matched_share_pct: number | null
+  by_list: Record<string, number>
+}
+
+export type SanctionsMultiList = {
+  schema_version: string
+  generated_at_utc: string
+  source: {
+    url: string | null
+    retrieved_at_utc: string | null
+    raw_sha256: string | null
+    csv: string
+    csv_sha256: string
+    wallets: number
+    evm_wallets: number | null
+    tron_wallets: number | null
+    by_dataset: Record<string, number>
+  }
+  chains: Record<string, SanctionsChain>
+  matches: number
+  evidence: { csv: string }
+  file: { path: string; sha256: string | null }
+}
+
 export type TrackerCoverage = {
   schema_version: string
   generated_at_utc: string
@@ -356,6 +385,7 @@ export type Expansion = {
   tron_crosscheck: TronCrosscheck | null
   second_source: SecondSource | null
   tracker_coverage: TrackerCoverage | null
+  sanctions_multi_list: SanctionsMultiList | null
   warnings: string[]
   sources: { path: string; present: boolean; sha256: string | null }[]
 }
