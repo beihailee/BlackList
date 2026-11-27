@@ -84,6 +84,7 @@ export function ExpansionView({ data, onSearchAddress }: { data: Overview; onSea
   const totals = expansion.totals
   const labels = expansion.exchange_labels
   const outflows = expansion.outflows
+  const tron = expansion.tron_crosscheck
   const ofac = outflows?.cohorts.ofac_matched_starts
   const cluster = outflows?.cohorts.oct29_2026_cluster
   const clusterRest = cluster?.excluding_hot_wallet
@@ -246,6 +247,92 @@ export function ExpansionView({ data, onSearchAddress }: { data: Overview; onSea
           </div>
         </div>
       </section>
+
+      {tron && (
+        <section className="panel">
+          <div className="panel-head">
+            <div>
+              <h2>TRON USDT 同窗重取复核（TronGrid）</h2>
+              <p>
+                用配置好的 TronGrid key 重取 {tron.window.start_utc?.slice(0, 10)} → {tron.window.end_exclusive_utc?.slice(0, 10)}（33 个月）的
+                AddedBlackList / RemovedBlackList 日志，与交付版文档基准逐项对照。
+              </p>
+            </div>
+            <div className="view-actions">
+              <span className={`pill-tag ${tron.comparison.match ? "ok" : "warn"}`}>
+                {tron.comparison.status === "computed"
+                  ? tron.comparison.match ? "与文档基准一致" : "与文档基准不一致"
+                  : "无文档基准"}
+              </span>
+              <a className="btn-outline" href="/docs/tron-grid-verification.md" target="_blank" rel="noreferrer">
+                <FileText size={14} aria-hidden />口径与边界
+              </a>
+              <a className="btn-outline" href="/tron-aligned-events.csv" download><ArrowDownToLine size={14} aria-hidden />重取事件</a>
+              <a className="btn-outline" href="/tron-receipt-sample.csv" download>回执抽样</a>
+            </div>
+          </div>
+          <div className="panel-body">
+            <div className="grid-2" style={{ gap: 18 }}>
+              <div className="kv-list">
+                <div className="kv-row">
+                  <span>事件（加黑 / 移除）</span>
+                  <strong className="tabular">
+                    {formatNumber(tron.events)}（{formatNumber(tron.freezing)} / {formatNumber(tron.unfreezing)}）
+                  </strong>
+                </div>
+                <div className="kv-row">
+                  <span>回执抽样</span>
+                  <strong className="tabular">
+                    {formatNumber(tron.receipt_checks.match)} / {formatNumber(tron.receipt_sample_rows)} match
+                  </strong>
+                </div>
+                <div className="kv-row">
+                  <span>文档基准（加黑 / 移除）</span>
+                  <strong className="tabular">
+                    {tron.comparison.fields?.freezing
+                      ? `${formatNumber(tron.comparison.fields.freezing.expected)} / ${formatNumber(tron.comparison.fields.unfreezing?.expected)}`
+                      : "—"}
+                  </strong>
+                </div>
+                <div className="kv-row">
+                  <span>窗口覆盖</span>
+                  <strong className="tabular">
+                    {tron.coverage.complete_requested_window ? "完整" : "不完整"}
+                    <span className="muted"> 至 {tron.coverage.covered_end_exclusive_utc?.slice(0, 10)}</span>
+                  </strong>
+                </div>
+                <div className="kv-row">
+                  <span>区块范围</span>
+                  <strong className="tabular">
+                    {formatNumber(tron.coverage.first_block)} → {formatNumber(tron.coverage.last_block)}
+                  </strong>
+                </div>
+                <div className="kv-row">
+                  <span>事件表 SHA-256</span>
+                  <strong className="mono" style={{ fontSize: "0.72rem" }}>{tron.source.sha256?.slice(0, 24) ?? "—"}…</strong>
+                </div>
+              </div>
+              <div style={{ width: "100%", height: 232 }}>
+                <ResponsiveContainer>
+                  <BarChart data={tron.monthly} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+                    <CartesianGrid stroke="var(--rule)" strokeDasharray="3 3" vertical={false} />
+                    <XAxis dataKey="month" tick={{ fill: "var(--ink-muted)", fontSize: 10 }} tickLine={false}
+                      axisLine={{ stroke: "var(--rule)" }} dy={4} interval={3}
+                      tickFormatter={(value) => String(value).slice(2)} />
+                    <YAxis tick={{ fill: "var(--ink-muted)", fontSize: 11.5 }} tickLine={false} axisLine={false} width={40} />
+                    <Tooltip {...tooltipStyle} />
+                    <Bar isAnimationActive={false} dataKey="freezing" name="TRON USDT 加黑" fill="var(--tron)" radius={[3, 3, 0, 0]} maxBarSize={16} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
+            <p className="footnote">
+              {tron.source.note}。重取结果与交付版同窗数据集逐项一致说明计数可复现、回执可核验；
+              TRON 的<strong>任意历史区块余额</strong>仍不可得（公开节点只执行最新合约状态），因此不做期末余额推断。
+            </p>
+          </div>
+        </section>
+      )}
 
       <div className="grid-2">
         {chainBlocks.map((chain) => (

@@ -71,7 +71,8 @@ def event_row(address: str, event_type: str, block: int, time_utc: str) -> dict:
     }
 
 
-def fixture_root(temp: Path, *, with_ethereum: bool = False, declare_integrity: bool = True) -> Path:
+def fixture_root(temp: Path, *, with_ethereum: bool = False, declare_integrity: bool = True,
+                 with_tron: bool = True, tron_reference: tuple[int, int] = (3, 1)) -> Path:
     """Minimal but realistic expansion tree: Base with cutoff, Arbitrum events only."""
     root = temp
     write_json(root / "config/chains.json", {
@@ -181,6 +182,39 @@ def fixture_root(temp: Path, *, with_ethereum: bool = False, declare_integrity: 
         }],
     })
 
+    if with_tron:
+        tron_events = [
+            ("freezing", 1704412800000, "2024-01-05T00:00:00Z"),
+            ("freezing", 1707523200000, "2024-02-10T00:00:00Z"),
+            ("freezing", 1708387200000, "2024-02-20T00:00:00Z"),
+            ("unfreezing", 1708819200000, "2024-02-25T00:00:00Z"),
+        ]
+        write_csv(root / "data/observations/tron-aligned/events.csv",
+                  ("chain token event_type transaction_hash log_index block_number timestamp_ms address contract").split(),
+                  [dict(chain="tron", token="USDT", event_type=kind, transaction_hash=f"{index:064x}",
+                        log_index=1, block_number=100 + index, timestamp_ms=stamp,
+                        address=ADDRESS_A if index % 2 else ADDRESS_B,
+                        contract="TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t")
+                   for index, (kind, stamp, _) in enumerate(tron_events)])
+        write_csv(root / "data/observations/tron-aligned/receipt_sample.csv",
+                  ("chain token event_type transaction_hash log_index block_number timestamp_ms address contract status").split(),
+                  [dict(chain="tron", token="USDT", event_type="freezing", transaction_hash="0" * 64, log_index=1,
+                        block_number=100, timestamp_ms=1704412800000, address=ADDRESS_A,
+                        contract="TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t", status="match")])
+        write_json(root / "data/observations/tron-aligned/summary.json", {
+            "chain": "tron", "token": "USDT", "source_host": "api.trongrid.io",
+            "start_ms": 1704067200000, "requested_end_exclusive_ms": 1790812800000,
+            "covered_end_exclusive_ms": 1790812800000, "complete_requested_window": True,
+            "event_count": 4, "event_counts": {"freezing": 3, "unfreezing": 1},
+            "first_event_block": 100, "last_event_block": 200,
+            "receipt_checks": {"match": 1}, "error": None,
+        })
+        write_json(root / "config/aligned_study_reference.json", {
+            "schema_version": "aligned_study_reference.v1",
+            "source": {"path": "docs/aligned-study.md", "section": "结果与覆盖"},
+            "tron_usdt": {"freezing": tron_reference[0], "unfreezing": tron_reference[1]},
+        })
+
     if with_ethereum:
         write_json(root / "data/observations/ethereum-study/ethereum-logs.json", [
             {"address": ADDRESS_E, "block_time_utc": "2024-02-01T00:00:00Z", "event_type": "freezing"},
@@ -288,6 +322,39 @@ class ExpansionOverlayTest(unittest.TestCase):
             with (root / "data/observations/base/summary.json").open("a", encoding="utf-8") as stream:
                 stream.write("\n")
             self.assertIsNot(build(root), first)
+
+
+class TronCrosscheckTest(unittest.TestCase):
+    def test_refetch_is_compared_with_the_documented_baseline(self):
+        with tempfile.TemporaryDirectory() as td:
+            payload = build(fixture_root(Path(td)), use_cache=False)
+        tron = payload["tron_crosscheck"]
+        self.assertEqual((tron["events"], tron["freezing"], tron["unfreezing"]), (4, 3, 1))
+        self.assertEqual(tron["window"]["start_utc"], "2024-01-01T00:00:00Z")
+        self.assertEqual(tron["window"]["end_exclusive_utc"], "2026-10-01T00:00:00Z")
+        self.assertTrue(tron["coverage"]["complete_requested_window"])
+        self.assertEqual(tron["receipt_checks"], {"match": 1})
+        self.assertEqual([row["month"] for row in tron["monthly"]], ["2024-01", "2024-02"])
+        self.assertEqual(tron["monthly"][1]["freezing"], 2)
+        self.assertEqual(tron["monthly"][1]["unfreezing"], 1)
+        self.assertTrue(tron["comparison"]["match"])
+        self.assertEqual(tron["comparison"]["fields"]["freezing"],
+                         {"expected": 3, "actual": 3, "delta": 0, "match": True})
+        self.assertEqual(len(tron["source"]["sha256"]), 64)
+
+    def test_baseline_mismatch_is_flagged(self):
+        with tempfile.TemporaryDirectory() as td:
+            payload = build(fixture_root(Path(td), tron_reference=(4, 1)), use_cache=False)
+        tron = payload["tron_crosscheck"]
+        self.assertFalse(tron["comparison"]["match"])
+        self.assertEqual(tron["comparison"]["fields"]["freezing"]["delta"], -1)
+        self.assertTrue(any("重取计数与文档基准不一致" in warning for warning in payload["warnings"]))
+
+    def test_missing_refetch_degrades_to_null(self):
+        with tempfile.TemporaryDirectory() as td:
+            payload = build(fixture_root(Path(td), with_tron=False), use_cache=False)
+        self.assertIsNone(payload["tron_crosscheck"])
+        self.assertTrue(any("tron: 未找到 TronGrid 同窗重取结果" in warning for warning in payload["warnings"]))
 
 
 class OutflowImporterTest(unittest.TestCase):

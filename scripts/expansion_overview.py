@@ -49,6 +49,10 @@ SEC = {
     "outflows_summary": Path("data/observations/expansion/exchange_outflows.summary.json"),
     "outflows_csv": Path("data/observations/expansion/exchange_outflows.csv"),
     "trackers_manifest": Path("data/observations/trackers/manifest.json"),
+    "tron_events": Path("data/observations/tron-aligned/events.csv"),
+    "tron_summary": Path("data/observations/tron-aligned/summary.json"),
+    "tron_receipts": Path("data/observations/tron-aligned/receipt_sample.csv"),
+    "aligned_reference": Path("config/aligned_study_reference.json"),
     "ethereum_logs": Path("data/observations/ethereum-study/ethereum-logs.json"),
 }
 
@@ -364,6 +368,95 @@ def outflows_block(root: Path) -> dict | None:
     }
 
 
+def _ms_to_iso(value) -> str | None:
+    try:
+        millis = int(value)
+    except (TypeError, ValueError):
+        return None
+    return datetime.fromtimestamp(millis / 1000, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def tron_monthly(events: list[dict]) -> list[dict]:
+    buckets: dict[str, Counter] = defaultdict(Counter)
+    addresses: dict[str, set] = defaultdict(set)
+    for row in events:
+        try:
+            stamp = int(row.get("timestamp_ms") or 0)
+        except ValueError:
+            continue
+        if stamp <= 0:
+            continue
+        month = datetime.fromtimestamp(stamp / 1000, timezone.utc).strftime("%Y-%m")
+        buckets[month][row.get("event_type", "unknown")] += 1
+        if row.get("address"):
+            addresses[month].add(row["address"].lower())
+    return [
+        {"month": month, "freezing": buckets[month]["freezing"],
+         "unfreezing": buckets[month]["unfreezing"], "addresses": len(addresses[month])}
+        for month in sorted(buckets)
+    ]
+
+
+def comparison_block(reference: dict | None, actual: dict[str, int]) -> dict:
+    """Compare a local re-fetch with the documented aligned-study baseline."""
+    documented = (reference or {}).get("tron_usdt") or {}
+    if not documented:
+        return {"status": "reference_unavailable"}
+    fields = {}
+    for field, value in actual.items():
+        expected = documented.get(field)
+        if expected is None:
+            continue
+        fields[field] = {"expected": expected, "actual": value, "delta": value - expected,
+                         "match": value == expected}
+    return {
+        "status": "computed",
+        "reference": ((reference or {}).get("source") or {}).get("path", "docs/aligned-study.md"),
+        "fields": fields,
+        "match": bool(fields) and all(item["match"] for item in fields.values()),
+    }
+
+
+def tron_crosscheck_block(root: Path) -> dict | None:
+    """TronGrid re-fetch of the aligned window, checked against the documented baseline."""
+    summary = _json(root / SEC["tron_summary"])
+    if not summary:
+        return None
+    events = _rows(root / SEC["tron_events"])
+    receipts = _rows(root / SEC["tron_receipts"])
+    reference = _json(root / SEC["aligned_reference"])
+    counts = Counter(row.get("event_type", "") for row in events)
+    freezing = int((summary.get("event_counts") or {}).get("freezing", counts.get("freezing", 0)))
+    unfreezing = int((summary.get("event_counts") or {}).get("unfreezing", counts.get("unfreezing", 0)))
+    events_path = root / SEC["tron_events"]
+    return {
+        "source": {
+            "host": summary.get("source_host", "api.trongrid.io"),
+            "path": str(SEC["tron_events"]),
+            "sha256": sha256(events_path) if events_path.is_file() else None,
+            "note": "与同窗数据集同源（TronGrid）重取：验证可复现性与回执一致性，不是第二家独立来源",
+        },
+        "window": {
+            "start_utc": _ms_to_iso(summary.get("start_ms")),
+            "end_exclusive_utc": _ms_to_iso(summary.get("requested_end_exclusive_ms")),
+        },
+        "events": summary.get("event_count", len(events)),
+        "freezing": freezing,
+        "unfreezing": unfreezing,
+        "monthly": tron_monthly(events),
+        "coverage": {
+            "complete_requested_window": summary.get("complete_requested_window"),
+            "covered_end_exclusive_utc": _ms_to_iso(summary.get("covered_end_exclusive_ms")),
+            "first_block": summary.get("first_event_block"),
+            "last_block": summary.get("last_event_block"),
+            "error": summary.get("error"),
+        },
+        "receipt_checks": summary.get("receipt_checks") or {},
+        "receipt_sample_rows": len(receipts),
+        "comparison": comparison_block(reference, {"freezing": freezing, "unfreezing": unfreezing}),
+    }
+
+
 def tracker_cross_check(root: Path) -> list[dict] | None:
     manifest = _json(root / SEC["trackers_manifest"])
     if not manifest:
@@ -439,6 +532,7 @@ def build(root: Path | str = ROOT, *, use_cache: bool = True) -> dict:
     labels = exchange_labels_block(root, events_by_chain)
     outflows = outflows_block(root)
     trackers = tracker_cross_check(root)
+    tron_crosscheck = tron_crosscheck_block(root)
     warnings = []
     for chain in CHAINS:
         block = chains[chain]
@@ -458,6 +552,13 @@ def build(root: Path | str = ROOT, *, use_cache: bool = True) -> dict:
         warnings.append("outflows: 未找到 canonical 摘要（先运行 scripts/import_dune_exchange_outflows.py）")
     if trackers is None:
         warnings.append("trackers: 未找到 BlockSec 快照 manifest")
+    if tron_crosscheck is None:
+        warnings.append("tron: 未找到 TronGrid 同窗重取结果"
+                        "（scripts/backfill_tron_usdt.py --output data/observations/tron-aligned）")
+    elif tron_crosscheck["coverage"].get("complete_requested_window") is False:
+        warnings.append("tron: TronGrid 重取未覆盖完整请求窗口，结果不完整")
+    elif tron_crosscheck["comparison"].get("match") is False:
+        warnings.append("tron: 重取计数与文档基准不一致，见 comparison 字段")
     payload = {
         "schema_version": SCHEMA_VERSION,
         "generated_at_utc": utc_now(),
@@ -466,6 +567,7 @@ def build(root: Path | str = ROOT, *, use_cache: bool = True) -> dict:
         "exchange_labels": labels,
         "outflows": outflows,
         "tracker_cross_check": trackers,
+        "tron_crosscheck": tron_crosscheck,
         "warnings": warnings,
         "sources": [
             {
@@ -515,6 +617,11 @@ def main() -> None:
         for cohort, data in (outflows.get("cohorts") or {}).items():
             window = data["windows"]["1d"]
             print(f"outflows {cohort}: {data['events']} events, 1d labeled share {window['labeled_share']}")
+        tron = payload.get("tron_crosscheck") or {}
+        if tron:
+            comparison = tron.get("comparison") or {}
+            print(f"tron: {tron['events']} events ({tron['freezing']}/{tron['unfreezing']}) "
+                  f"receipts {tron.get('receipt_checks')} comparison {comparison.get('status')} match={comparison.get('match')}")
         for warning in payload["warnings"]:
             print(f"warning: {warning}")
 

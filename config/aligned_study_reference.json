@@ -1,0 +1,34 @@
+{
+  "schema_version": "aligned_study_reference.v1",
+  "purpose": "文档中记录的同窗（33 个月）基准值，用于把本地重取结果与交付版数字对照。只放已写入 docs/ 的公开数字，不用于替代重建。",
+  "source": {
+    "path": "docs/aligned-study.md",
+    "section": "结果与覆盖",
+    "recorded_at_utc": "2026-11-27",
+    "note": "交付版同窗数据集（data/observations/aligned-study/）未随本工作区加载时，用这些文档基准做对照；数据集存在时应以 summary.json 为准。"
+  },
+  "window": {
+    "start_utc": "2024-01-01T00:00:00Z",
+    "end_exclusive_utc": "2026-10-01T00:00:00Z",
+    "months": 33
+  },
+  "tron_usdt": {
+    "freezing": 8064,
+    "unfreezing": 949,
+    "destruction": 920,
+    "cutoff_active_from_events": 7697,
+    "cutoff_blocks": {
+      "number": 86713408,
+      "time_utc": "2026-09-30T23:59:57Z"
+    }
+  },
+  "ethereum_usdt": {
+    "freezing": 1891,
+    "unfreezing": 294,
+    "destruction": 619
+  },
+  "ethereum_usdc": {
+    "freezing": 689,
+    "unfreezing": 221
+  }
+}

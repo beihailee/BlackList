@@ -33,12 +33,13 @@ MSBD5017 Topic 8 研究 Ethereum 和 TRON 上可观测的稳定币黑名单事�
 | 启动实时看板 | 双击 `启动审核看板.command`，或运行 `python3 scripts/dashboard.py --live --port 8778 --open` |
 | 离线快照浏览 | 运行 `python3 scripts/dashboard.py --port 8778`，打开 <http://127.0.0.1:8778> |
 | 检查交付数据（离线，Python 3.10+ 标准库） | `python3 scripts/verify_delivery.py` |
-| 运行单元测试（离线，Python 3.10+ 标准库） | `python3 -m unittest discover -s tests -v`（42 项测试，7 项在缺少 `data/` 时跳过） |
+| 运行单元测试（离线，Python 3.10+ 标准库） | `python3 -m unittest discover -s tests -v`（45 项测试，7 项在缺少 `data/` 时跳过） |
 | 复现论文统计与聚类/追踪器审计（离线，Python 3.10+ 标准库） | `python3 scripts/compute_revision_stats.py` · `python3 scripts/analyze_clusters_and_discrepancies.py` |
 | 重绘论文图表（离线，需 `matplotlib`、`numpy`） | `python3 scripts/generate_paper_figures.py --lang both` |
 | 可选联网复核与重抓（需公网 RPC 端点） | `python3 scripts/verify_delivery.py --online` · `scripts/analyze_contract_targets.py` · `scripts/analyze_ofac_outflows.py` · `scripts/analyze_high_impact_outflows.py` |
 | 重建历史与同窗统计 | `python3 scripts/build_study.py` · `python3 scripts/build_aligned_study.py` |
 | 扩展层（Base/Arbitrum、标签、流出、截止余额） | `python3 scripts/import_dune_exchange_outflows.py …` · `python3 scripts/expansion_overview.py --write --summary` |
+| TRON 同窗重取复核（需 `TRONGRID_API_KEY`） | `python3 scripts/backfill_tron_usdt.py --start 2024-01-01T00:00:00Z --end 2026-10-01T00:00:00Z --output data/observations/tron-aligned` |
 | 阅读报告 | [英文报告](docs/final-report.html) · [本机交付与答辩](docs/delivery.md) · [项目复检](docs/delivery-review.md) |
 
 固定快照包含 Ethereum 5,970 条及 TRON 10,251 条日志。Binance 披露的一个 Ethereum 钱包匹配到两条冻结日志。解压课程交付包即可从本地快照运行，Python 3.10+ 即可启动。首次增量采集会在自己的本机目录中生成断点。单独从 Git 克隆时，请同时取得交付包中的固定 `data/observations/` 文件。

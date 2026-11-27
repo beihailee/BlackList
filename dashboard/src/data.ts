@@ -242,6 +242,32 @@ export type ExpansionOutflows = {
   }
 }
 
+export type TronCrosscheckField = { expected: number; actual: number; delta: number; match: boolean }
+
+export type TronCrosscheck = {
+  source: { host: string; path: string; sha256: string | null; note: string }
+  window: { start_utc: string | null; end_exclusive_utc: string | null }
+  events: number
+  freezing: number
+  unfreezing: number
+  monthly: { month: string; freezing: number; unfreezing: number; addresses: number }[]
+  coverage: {
+    complete_requested_window: boolean | null
+    covered_end_exclusive_utc: string | null
+    first_block: number | null
+    last_block: number | null
+    error: string | null
+  }
+  receipt_checks: Record<string, number>
+  receipt_sample_rows: number
+  comparison: {
+    status: "computed" | "reference_unavailable"
+    reference?: string
+    fields?: Partial<Record<"freezing" | "unfreezing", TronCrosscheckField>>
+    match?: boolean
+  }
+}
+
 export type ExpansionTrackerSnapshot = {
   source: string
   source_name: string
@@ -270,6 +296,7 @@ export type Expansion = {
   exchange_labels: ExpansionLabels | null
   outflows: ExpansionOutflows | null
   tracker_cross_check: ExpansionTrackerSnapshot[] | null
+  tron_crosscheck: TronCrosscheck | null
   warnings: string[]
   sources: { path: string; present: boolean; sha256: string | null }[]
 }

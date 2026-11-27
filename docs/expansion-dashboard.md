@@ -13,10 +13,11 @@
 | `exchange_labels` | 带日期 CEX 标签的数量、按链/实体分布、与冻结事件的重叠、标签日期规则、文件摘要 |
 | `outflows` | OFAC 匹配起点与 2026-10-29 集群的 1 天/7 天流出、剔除热钱包口径、逐事件明细、执行 ID |
 | `tracker_cross_check` | BlockSec USDT/USDC 固定快照的 chain_id 分布（仅最近 100 条，不可与全量直接比较） |
+| `tron_crosscheck` | TronGrid 重取的同窗 TRON USDT 事件（9,013 条）、回执抽样、窗口覆盖与文档基准对照（`config/aligned_study_reference.json`） |
 | `sources` | 每个输入文件的路径、是否存在、实际 SHA-256 |
 | `warnings` | 缺失文件或摘要不一致的可读提示 |
 
-新增静态下载端点：`/base-events.csv`、`/arbitrum-events.csv`、`/base-cutoff-balances.csv`、`/arbitrum-cutoff-balances.csv`、`/exchange-labels.csv`、`/exchange-outflows.csv`、`/expansion-overview.json`。
+新增静态下载端点：`/base-events.csv`、`/arbitrum-events.csv`、`/base-cutoff-balances.csv`、`/arbitrum-cutoff-balances.csv`、`/exchange-labels.csv`、`/exchange-outflows.csv`、`/expansion-overview.json`、`/tron-aligned-events.csv`、`/tron-receipt-sample.csv`、`/tron-aligned-summary.json`。
 
 ## 2. 数据来源与生成顺序
 
@@ -45,6 +46,16 @@ python3 scripts/expansion_overview.py --write --summary
 ```
 
 看板请求时直接读取本地文件并在进程内重算（按文件 mtime 缓存），因此刷新页面即反映新的 `data/` 内容；`--write` 只是为离线复现与人工核对留一份固定快照 + manifest。
+
+### 2.1 TRON 同窗重取（TronGrid）
+
+```bash
+set -a; source .env; set +a      # 需要 TRONGRID_API_KEY
+python3 scripts/backfill_tron_usdt.py --start 2024-01-01T00:00:00Z --end 2026-10-01T00:00:00Z \
+  --window-days 30 --receipt-samples 16 --output data/observations/tron-aligned
+```
+
+重取结果 9,013 条（加黑 8,064 / 移除 949）与 `docs/aligned-study.md` 的 TRON 计数逐项一致，回执抽样 16/16 `match`；文档基准放在 `config/aligned_study_reference.json`（记出处，仅作对照）。详见 [TRON 同窗重取与文档基准核对](tron-grid-verification.md)。
 
 ## 3. 口径要点
 
