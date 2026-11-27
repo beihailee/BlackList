@@ -89,6 +89,13 @@ STATIC = {
         "data/observations/expansion/exchange_outflows.csv", "text/csv; charset=utf-8"
     ),
     "/tron-aligned-events.csv": ("data/observations/tron-aligned/events.csv", "text/csv; charset=utf-8"),
+    "/tracker-coverage.json": (
+        "data/observations/expansion/tracker_coverage.json", "application/json; charset=utf-8"
+    ),
+    "/tracker-coverage-evidence.csv": (
+        "data/observations/expansion/tracker_coverage_evidence.csv", "text/csv; charset=utf-8"
+    ),
+    "/docs/tracker-coverage.md": ("docs/tracker-coverage.md", "text/plain; charset=utf-8"),
     "/second-source-differences.csv": (
         "data/observations/expansion/second_source/differences.csv", "text/csv; charset=utf-8"
     ),

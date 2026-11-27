@@ -194,6 +194,26 @@ def fixture_root(temp: Path, *, with_ethereum: bool = False, declare_integrity: 
         },
     })
 
+    write_json(root / "data/observations/expansion/tracker_coverage.json", {
+        "schema_version": "tracker_coverage.v1",
+        "generated_at_utc": "2026-11-27T12:45:00+00:00",
+        "window": {"start_utc": "2024-01-01T00:00:00Z", "end_exclusive_utc": "2026-10-01T00:00:00Z"},
+        "tracker": {"source": "tronscan_blacklist",
+                    "path": "data/observations/trackers/tronscan_blacklist_20261127T124500Z.json",
+                    "sha256": "c" * 64, "rows": 100, "total_reported": 100, "page_size": 100,
+                    "retrieved_at_utc": "2026-11-27T12:45:00Z", "by_token": {"USDT": 100}},
+        "ours": {"path": "data/observations/tron-aligned/events.csv", "sha256": "d" * 64,
+                 "freezing": 3, "unfreezing": 1},
+        "coverage": {"ours_freezing": 3, "ours_unfreezing": 1, "freezing_matched_in_tracker": 2,
+                     "freezing_missing_in_tracker": 1, "freezing_coverage_pct": 66.67,
+                     "unfreezing_matched_in_tracker": 0, "tracker_rows_in_window": 3,
+                     "tracker_rows_in_window_matched_ours": 2, "tracker_rows_in_window_unmatched": 1,
+                     "tracker_unmatched_share_pct": 33.33, "duplicate_transaction_hashes": 0,
+                     "duplicate_extra_rows": 0,
+                     "by_year": {"2024": {"ours": 3, "matched": 2, "coverage_pct": 66.67}}},
+        "evidence": {"rows": 2, "csv": "data/observations/expansion/tracker_coverage_evidence.csv"},
+    })
+
     write_json(root / "data/observations/trackers/manifest.json", {
         "snapshots": [{
             "source": "blocksec_usdc", "source_name": "BlockSec USDC Freeze Tracker",
@@ -442,6 +462,58 @@ class SecondSourceTest(unittest.TestCase):
         self.assertEqual({row["block_time_utc"][:7] for row in first}, {"2024-01", "2024-02"})
         self.assertEqual(len(stratified_sample(rows, per_month=99, limit=0)), len(rows))
         self.assertEqual(len(stratified_sample(rows, per_month=2, limit=3)), 3)
+
+
+class TrackerCoverageTest(unittest.TestCase):
+    def test_block_is_exposed_with_yearly_breakdown(self):
+        with tempfile.TemporaryDirectory() as td:
+            payload = build(fixture_root(Path(td)), use_cache=False)
+        block = payload["tracker_coverage"]
+        self.assertEqual(block["coverage"]["freezing_coverage_pct"], 66.67)
+        self.assertEqual(block["coverage"]["freezing_missing_in_tracker"], 1)
+        self.assertEqual(block["coverage"]["by_year"]["2024"]["matched"], 2)
+        self.assertEqual(len(block["file"]["sha256"]), 64)
+
+    def test_missing_coverage_degrades_to_null(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = fixture_root(Path(td))
+            (root / "data/observations/expansion/tracker_coverage.json").unlink()
+            payload = build(root, use_cache=False)
+        self.assertIsNone(payload["tracker_coverage"])
+        self.assertTrue(any("tracker_coverage: 未找到" in warning for warning in payload["warnings"]))
+
+    def test_compare_is_symmetric_and_counts_both_directions(self):
+        from compare_tracker_coverage import compare
+
+        start_ms, end_ms = 1704067200000, 1790812800000
+        ours = [
+            {"transaction_hash": "tx1", "timestamp": 1704412800, "time_utc": "2024-01-05T00:00:00Z",
+             "address": "0xa", "event_type": "freezing"},
+            {"transaction_hash": "tx2", "timestamp": 1707523200, "time_utc": "2024-02-10T00:00:00Z",
+             "address": "0xb", "event_type": "freezing"},
+            {"transaction_hash": "tx9", "timestamp": 1708819200, "time_utc": "2024-02-25T00:00:00Z",
+             "address": "0xa", "event_type": "unfreezing"},
+        ]
+        tracker = [
+            {"transaction_hash": "tx1", "timestamp": 1704412800, "time_utc": "2024-01-05T00:00:00Z",
+             "address": "0xa", "token": "USDT", "amount_raw": "1"},
+            {"transaction_hash": "tx3", "timestamp": 1704412900, "time_utc": "2024-01-05T00:01:40Z",
+             "address": "0xc", "token": "USDT", "amount_raw": "2"},
+            {"transaction_hash": "tx3", "timestamp": 1704412900, "time_utc": "2024-01-05T00:01:40Z",
+             "address": "0xc", "token": "USDT", "amount_raw": "2"},
+        ]
+        coverage, evidence = compare(ours, tracker, start_ms, end_ms)
+        self.assertEqual(coverage["ours_freezing"], 2)
+        self.assertEqual(coverage["freezing_matched_in_tracker"], 1)
+        self.assertEqual(coverage["freezing_missing_in_tracker"], 1)
+        self.assertEqual(coverage["freezing_coverage_pct"], 50.0)
+        self.assertEqual(coverage["tracker_rows_in_window"], 3)
+        self.assertEqual(coverage["tracker_rows_in_window_unmatched"], 2)
+        self.assertEqual(coverage["duplicate_transaction_hashes"], 1)
+        self.assertEqual(coverage["duplicate_extra_rows"], 1)
+        self.assertEqual(coverage["by_year"]["2024"], {"ours": 2, "matched": 1, "coverage_pct": 50.0})
+        self.assertEqual([row["side"] for row in evidence].count("ours_missing"), 1)
+        self.assertEqual([row["side"] for row in evidence].count("tracker_unmatched"), 2)
 
 
 class OutflowImporterTest(unittest.TestCase):

@@ -74,7 +74,7 @@ Arbitrum 用 Etherscan V2 全量重取后逐条对照（521/521 一致）；Base
 
 - **事件**：Dune `tokens.logs` 解码的 Base / Arbitrum USDC `Blacklisted` / `UnBlacklisted`，窗口 2024-01-01 → 2026-10-01；`freezing` 对应加黑日志，`unfreezing` 对应移除日志。USDC 无 `destruction` 事件，销毁不在本层。
 - **截止余额**：2026-10-01T00:00:00Z 之前最后一个区块（Base 52,011,726 / Arbitrum 510,496,863），只对事件序列重建后仍处 `blacklisted` 的地址调用 `balanceOf`。这是 **D2 类口径**（截止时余额），不是冻结瞬间 D1，不能与 Ethereum D1 相加。
-- **标签重叠**：仅当 `label_date` 严格早于事件 UTC 日期才计入；标签为日粒度，同日不可判定。Ethereum 的重叠需要本地 Ethereum 事件文件（`data/observations/ethereum-study/ethereum-logs.json`），缺失时该链状态标 `events_unavailable`，不填 0 冒充分析结果。
+- **标签重叠**：仅当 `label_date` 严格早于事件 UTC 日期才计入；标签为日粒度，同日不可判定。Ethereum 的日志清单本身不带时间，区块时间依次从同窗 `events.csv`（按 tx+log_index）与 `data/observations/expansion/ethereum_log_times.json`（仅与标签重合的 4 个区块，经归档 RPC 取得）补齐；两者都缺时该行不参与重叠计算。统计只计入加黑事件：Ethereum 3 起 / 2 个地址，把移除计入为 4 起（与 `docs/exchange-outflow.md` 的 4 事件口径一致）。
 - **定向流出**：只统计 `from = 冻结地址` 的直接转出且对手方已被标签为交易所充值/热钱包地址；不含经中间地址或合约的间接路径。`block_time` 只到秒，无法区分同一秒内转账与冻结的先后。
 - **集群剔除口径**：2026-10-29 集群中 `0x28c6…1d60`（Binance 热钱包）自身被冻结两次（USDT/USDC），其冻结前转出属交易所运营/归集流量，单独剔除后报告；其余 11 个事件的 1 天标签占比 2.60%、7 天 7.63%。
 

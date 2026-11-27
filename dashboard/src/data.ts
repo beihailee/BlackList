@@ -283,6 +283,40 @@ export type SecondSourceChain = {
   second_sha256: string | null
 }
 
+export type TrackerCoverage = {
+  schema_version: string
+  generated_at_utc: string
+  window: { start_utc: string; end_exclusive_utc: string }
+  tracker: {
+    source: string
+    path: string
+    sha256: string
+    rows: number
+    total_reported: number | null
+    page_size: number | null
+    retrieved_at_utc: string | null
+    by_token: Record<string, number>
+  }
+  ours: { path: string; sha256: string; freezing: number; unfreezing: number }
+  coverage: {
+    ours_freezing: number
+    ours_unfreezing: number
+    freezing_matched_in_tracker: number
+    freezing_missing_in_tracker: number
+    freezing_coverage_pct: number | null
+    unfreezing_matched_in_tracker: number
+    tracker_rows_in_window: number
+    tracker_rows_in_window_matched_ours: number
+    tracker_rows_in_window_unmatched: number
+    tracker_unmatched_share_pct: number | null
+    duplicate_transaction_hashes: number
+    duplicate_extra_rows: number
+    by_year: Record<string, { ours: number; matched: number; coverage_pct: number | null }>
+  }
+  evidence: { rows: number; csv: string }
+  file: { path: string; sha256: string | null }
+}
+
 export type SecondSource = {
   schema_version: string
   generated_at_utc: string
@@ -321,6 +355,7 @@ export type Expansion = {
   tracker_cross_check: ExpansionTrackerSnapshot[] | null
   tron_crosscheck: TronCrosscheck | null
   second_source: SecondSource | null
+  tracker_coverage: TrackerCoverage | null
   warnings: string[]
   sources: { path: string; present: boolean; sha256: string | null }[]
 }

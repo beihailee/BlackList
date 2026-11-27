@@ -54,6 +54,9 @@ SEC = {
     "tron_receipts": Path("data/observations/tron-aligned/receipt_sample.csv"),
     "aligned_reference": Path("config/aligned_study_reference.json"),
     "second_source": Path("data/observations/expansion/second_source/comparison.json"),
+    "tracker_coverage": Path("data/observations/expansion/tracker_coverage.json"),
+    "aligned_events": Path("data/observations/aligned-study/events.csv"),
+    "eth_block_times": Path("data/observations/expansion/ethereum_log_times.json"),
     "ethereum_logs": Path("data/observations/ethereum-study/ethereum-logs.json"),
 }
 
@@ -224,11 +227,27 @@ def chain_block(root: Path, chain: str, config: dict) -> dict:
     }
 
 
+def _aligned_event_times(root: Path) -> dict[tuple[str, int], str]:
+    """(tx, log_index) -> block time, used to date the pinned Ethereum log list."""
+    path = root / SEC["aligned_events"]
+    if not path.is_file():
+        return {}
+    times = {}
+    for row in _rows(path):
+        key = ((row.get("transaction_hash") or "").lower(), int(row.get("log_index") or 0))
+        stamp = (row.get("block_time_utc") or "").strip()
+        if stamp:
+            times[key] = stamp
+    return times
+
+
 def _ethereum_logs(root: Path) -> list[dict]:
     """Optional Ethereum log list, used only to widen the label-overlap check."""
     data = _json(root / SEC["ethereum_logs"])
     if not isinstance(data, list):
         return []
+    aligned = _aligned_event_times(root)
+    supplement = ((_json(root / SEC["eth_block_times"]) or {}).get("blocks") or {})
     rows = []
     for item in data:
         if not isinstance(item, dict) or "address" not in item:
@@ -239,6 +258,11 @@ def _ethereum_logs(root: Path) -> list[dict]:
                 stamp = datetime.fromtimestamp(int(item["block_timestamp"]), timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
             except (TypeError, ValueError, OSError):
                 stamp = ""
+        if not stamp:
+            key = ((item.get("transaction_hash") or "").lower(), int(item.get("log_index") or 0))
+            stamp = aligned.get(key, "")
+        if not stamp:
+            stamp = str((supplement.get(str(item.get("block_number"))) or {}).get("block_time_utc") or "")
         rows.append({"chain": "ethereum", "address": str(item["address"]).lower(),
                      "block_time_utc": stamp, "event_type": item.get("event_type", "freezing")})
     return rows
@@ -491,6 +515,16 @@ def second_source_block(root: Path) -> dict | None:
     }
 
 
+def tracker_coverage_block(root: Path) -> dict | None:
+    """Pinned tracker-vs-ours coverage (TronScan snapshot, both directions)."""
+    path = root / SEC["tracker_coverage"]
+    data = _json(path)
+    if not data:
+        return None
+    return {**data, "file": {"path": str(SEC["tracker_coverage"]),
+                             "sha256": sha256(path) if path.is_file() else None}}
+
+
 def tracker_cross_check(root: Path) -> list[dict] | None:
     manifest = _json(root / SEC["trackers_manifest"])
     if not manifest:
@@ -568,6 +602,7 @@ def build(root: Path | str = ROOT, *, use_cache: bool = True) -> dict:
     trackers = tracker_cross_check(root)
     tron_crosscheck = tron_crosscheck_block(root)
     second_source = second_source_block(root)
+    tracker_coverage = tracker_coverage_block(root)
     warnings = []
     for chain in CHAINS:
         block = chains[chain]
@@ -585,6 +620,9 @@ def build(root: Path | str = ROOT, *, use_cache: bool = True) -> dict:
         warnings.append("exchange labels: Ethereum 事件缺失，标签重叠只在 Base/Arbitrum 上计算")
     if outflows is None:
         warnings.append("outflows: 未找到 canonical 摘要（先运行 scripts/import_dune_exchange_outflows.py）")
+    if tracker_coverage is None:
+        warnings.append("tracker_coverage: 未找到 TronScan 覆盖对照"
+                        "（scripts/compare_tracker_coverage.py）")
     if trackers is None:
         warnings.append("trackers: 未找到 BlockSec 快照 manifest")
     if second_source is None:
@@ -612,6 +650,7 @@ def build(root: Path | str = ROOT, *, use_cache: bool = True) -> dict:
         "tracker_cross_check": trackers,
         "tron_crosscheck": tron_crosscheck,
         "second_source": second_source,
+        "tracker_coverage": tracker_coverage,
         "warnings": warnings,
         "sources": [
             {
@@ -664,6 +703,11 @@ def main() -> None:
         second = payload.get("second_source") or {}
         for chain, block in (second.get("chains") or {}).items():
             print(f"second-source {chain}: {block['mode']} matched={block['matched']} identical={block['identical']}")
+        tc = payload.get("tracker_coverage") or {}
+        if tc:
+            print(f"tracker-coverage: {tc['coverage']['freezing_coverage_pct']}% "
+                  f"({tc['coverage']['freezing_missing_in_tracker']} missing), "
+                  f"tracker unmatched in window {tc['coverage']['tracker_rows_in_window_unmatched']}")
         tron = payload.get("tron_crosscheck") or {}
         if tron:
             comparison = tron.get("comparison") or {}

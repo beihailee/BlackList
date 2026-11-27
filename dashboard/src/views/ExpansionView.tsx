@@ -86,6 +86,10 @@ export function ExpansionView({ data, onSearchAddress }: { data: Overview; onSea
   const outflows = expansion.outflows
   const tron = expansion.tron_crosscheck
   const second = expansion.second_source
+  const trackerCoverage = expansion.tracker_coverage
+  const blocksecSnapshots = (expansion.tracker_cross_check ?? []).filter(
+    (snapshot) => Object.keys(snapshot.by_event_type ?? {}).length > 0,
+  )
   const ofac = outflows?.cohorts.ofac_matched_starts
   const cluster = outflows?.cohorts.oct29_2026_cluster
   const clusterRest = cluster?.excluding_hot_wallet
@@ -530,7 +534,8 @@ export function ExpansionView({ data, onSearchAddress }: { data: Overview; onSea
                 标签来源 {labels.source.path}，SHA-256{" "}
                 <span className="mono">{labels.source.sha256.slice(0, 16)}…</span>
                 {labels.source.sha256_matches === false ? "（与声明摘要不一致）" : "（与声明一致）"}；
-                唯一地址 {formatNumber(labels.unique_addresses)} 个（跨链去重）。
+                唯一地址 {formatNumber(labels.unique_addresses)} 个（跨链去重）。重叠只统计加黑事件；
+                把移除事件也计入时 Ethereum 为 4 起 / 2 个地址（与 exchange-outflow 文档口径一致）。
               </p>
             </div>
           </section>
@@ -653,7 +658,100 @@ export function ExpansionView({ data, onSearchAddress }: { data: Overview; onSea
         </section>
       )}
 
-      {expansion.tracker_cross_check && (
+      {trackerCoverage && (
+        <section className="panel">
+          <div className="panel-head">
+            <div>
+              <h2>TronScan 覆盖对照（固定快照）</h2>
+              <p>
+                把我们的 TronGrid 事件表与 TronScan 黑名单快照按交易哈希双向对齐：
+                看我们的事件有多少被追踪器收录，也看追踪器在同一窗口内有多少行我们表里没有。
+              </p>
+            </div>
+            <div className="view-actions">
+              <span className={`pill-tag ${(trackerCoverage.coverage.freezing_coverage_pct ?? 0) > 95 ? "ok" : "warn"}`}>
+                覆盖 {trackerCoverage.coverage.freezing_coverage_pct ?? "—"}%
+              </span>
+              <a className="btn-outline" href="/docs/tracker-coverage.md" target="_blank" rel="noreferrer">
+                <FileText size={14} aria-hidden />口径与边界
+              </a>
+              <a className="btn-outline" href="/tracker-coverage-evidence.csv" download>
+                <ArrowDownToLine size={14} aria-hidden />差异明细
+              </a>
+            </div>
+          </div>
+          <div className="panel-body">
+            <div className="grid-2" style={{ gap: 18 }}>
+              <div className="kv-list">
+                <div className="kv-row">
+                  <span>快照（行 / 抓取时间）</span>
+                  <strong className="tabular">
+                    {formatNumber(trackerCoverage.tracker.rows)} · {utc(trackerCoverage.tracker.retrieved_at_utc)}
+                  </strong>
+                </div>
+                <div className="kv-row">
+                  <span>我们窗口内加黑 / 移除</span>
+                  <strong className="tabular">
+                    {formatNumber(trackerCoverage.coverage.ours_freezing)} / {formatNumber(trackerCoverage.coverage.ours_unfreezing)}
+                  </strong>
+                </div>
+                <div className="kv-row">
+                  <span>被追踪器收录</span>
+                  <strong className="tabular">
+                    {formatNumber(trackerCoverage.coverage.freezing_matched_in_tracker)}
+                    <span className="muted"> · 缺 {formatNumber(trackerCoverage.coverage.freezing_missing_in_tracker)}</span>
+                  </strong>
+                </div>
+                <div className="kv-row">
+                  <span>追踪器窗口内未匹配</span>
+                  <strong className="tabular">
+                    {formatNumber(trackerCoverage.coverage.tracker_rows_in_window_unmatched)}
+                    <span className="muted"> / {formatNumber(trackerCoverage.coverage.tracker_rows_in_window)}</span>
+                  </strong>
+                </div>
+                <div className="kv-row">
+                  <span>重复交易哈希</span>
+                  <strong className="tabular">{formatNumber(trackerCoverage.coverage.duplicate_transaction_hashes)}</strong>
+                </div>
+                <div className="kv-row">
+                  <span>快照 SHA-256</span>
+                  <strong className="mono" style={{ fontSize: "0.72rem" }}>
+                    {trackerCoverage.tracker.sha256.slice(0, 24)}…
+                  </strong>
+                </div>
+              </div>
+              <div className="table-wrap">
+                <table className="data-table compact">
+                  <thead>
+                    <tr>
+                      <th>年份</th>
+                      <th className="num">我们加黑</th>
+                      <th className="num">被收录</th>
+                      <th className="num">覆盖率</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {Object.entries(trackerCoverage.coverage.by_year).map(([year, row]) => (
+                      <tr key={year}>
+                        <td>{year}</td>
+                        <td className="num">{formatNumber(row.ours)}</td>
+                        <td className="num">{formatNumber(row.matched)}</td>
+                        <td className="num">{row.coverage_pct == null ? "—" : `${row.coverage_pct}%`}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+            <p className="footnote">
+              快照 {trackerCoverage.tracker.path}（SHA-256 {trackerCoverage.tracker.sha256.slice(0, 16)}…）；
+              覆盖按交易哈希匹配、未做地址/金额二次校验；追踪器口径随快照变化，结论只绑定这一次快照。
+            </p>
+          </div>
+        </section>
+      )}
+
+      {blocksecSnapshots.length > 0 && (
         <section className="panel">
           <div className="panel-head">
             <div>
@@ -674,7 +772,7 @@ export function ExpansionView({ data, onSearchAddress }: { data: Overview; onSea
                   </tr>
                 </thead>
                 <tbody>
-                  {expansion.tracker_cross_check.map((snapshot) => (
+                  {blocksecSnapshots.map((snapshot) => (
                     <tr key={snapshot.source}>
                       <td>{snapshot.source_name}</td>
                       <td className="num nowrap mono">{utc(snapshot.retrieved_at_utc)}</td>
