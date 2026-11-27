@@ -1,0 +1,360 @@
+export type Chain = "ethereum" | "tron"
+export type EventType = "freezing" | "unfreezing" | "destruction"
+
+export type HistoryRow = {
+  chain: Chain
+  token: "USDT" | "USDC"
+  logs: number
+  freezing: number
+  unfreezing: number
+  destruction: number | null
+}
+type Match = {
+  chain: Chain
+  token: string
+  event_type: EventType
+  transaction_hash: string
+  address: string
+  event_time_utc: string
+  label_date: string
+  label_source: string
+  status: string
+}
+type WalletCoverage = {
+  wallets: number
+  logs_scanned: number
+  matched_logs: number
+  matched_wallets: number
+}
+type Summary = {
+  last_error?: string | null
+  last_successful_poll_at?: string | null
+  verified_through_block?: number | null
+  verified_through_timestamp?: number | null
+  covered_end_exclusive_ms?: number
+  start_ms?: number
+  median_incremental_confirmation_latency_seconds?: number | null
+  incremental_confirmation_count?: number
+  event_counts?: Record<string, number>
+}
+export type Worker = { worker_active: boolean; summary: Summary | null }
+export type ArchiveMetric = { label: string; value: string; status: string; scope: string }
+export type ArchiveTiming = { value: string; numerator: string; denominator: string }
+export type ArchiveBaseline = {
+  window_start_block: number
+  window_cutoff_block: number
+  manifest_data_files_present: number
+  manifest_data_files_total: number
+  signoff_total: number
+  signoff_matched: number
+  audit: { total: number; passed: number } | null
+  metrics: Record<string, Record<string, ArchiveMetric>>
+  timing: Record<string, Record<string, ArchiveTiming>>
+}
+export type LambdaSummary = {
+  aligned_events: number
+  aligned_cutoff_rows: number
+  historical_events: number
+  rolling_total_events: number
+  archive_files_present: number
+  archive_files_total: number
+  live_delta_events: number
+  live_balances_captured: number
+  watchlist_alert_count: number
+}
+export type RollingArchive = {
+  generated_at_utc: string
+  total_events: number
+  live_events_merged: number
+  live_balances_captured: number
+  ethereum_frontier_block: number
+  tron_next_start_utc: string
+  watchlist_catalog_size: number
+  live_watchlist_alerts: { chain: Chain; token: string; event_type: string; address: string; watchlist_label: string; block_time_utc: string }[]
+  historical_exchange_hits: number
+}
+export type OutflowWindowStat = {
+  events_with_outflow: number
+  outflow_event_share: number
+  gross_outflow_total_token: string
+  gross_outflow_median_active_token: number
+}
+export type OfacOutflowsSummary = {
+  total_events: number
+  by_token: Record<"USDT" | "USDC", {
+    ofac_episode_starts: number
+    balance_at_freeze_total_token: string
+    aggregate_7d_drain_share: number
+    drained_to_zero_in_7d_count: number
+    windows: Record<"1d" | "7d" | "30d", OutflowWindowStat>
+  }>
+}
+export type ContractTargetsSummary = {
+  cutoff_block: number
+  unique_addresses_scanned: number
+  unique_smart_contracts: number
+  unique_eoa: number
+  unique_smart_contract_share: number
+  by_token: Record<"USDT" | "USDC", {
+    total_addresses: number
+    eoa_count: number
+    smart_contract_count: number
+    smart_contract_share: number
+    contract_ofac_count: number
+    contract_d1_total_token: string
+    contract_d1_share: number
+    contract_d2_total_token: string
+    contract_d2_share: number
+  }>
+}
+export type FeaturedAddress = { label: string; chain: Chain; address: string }
+export type HighImpactCohort = {
+  events: number
+  balance_at_freeze_total_token: string
+  events_with_1d_outflow: number
+  outflow_1d_share: number
+  outflow_1d_total_token: string
+  events_with_7d_outflow: number
+  outflow_7d_share: number
+  outflow_7d_total_token: string
+}
+export type HighImpactOutflowsSummary = {
+  cohorts: Record<"oct29_2026_cluster" | "top_non_ofac_high_value" | "combined_high_impact", HighImpactCohort>
+}
+export type BatchClusterBucket = {
+  n_events: number
+  unique_utc_days: number
+  same_day: {
+    singleton_count: number
+    singleton_pct: number
+    small_batch_2_9_count: number
+    small_batch_2_9_pct: number
+    large_batch_ge10_count: number
+    large_batch_ge10_pct: number
+    multi_addr_ge2_count: number
+    multi_addr_ge2_pct: number
+  }
+  one_hour_burst: {
+    n_bursts: number
+    singleton_count: number
+    small_batch_2_9_count: number
+    large_batch_ge10_count: number
+    multi_addr_ge2_count: number
+    multi_addr_ge2_pct: number
+  }
+  same_block_multi_count: number
+  same_block_multi_pct: number
+  value_usd_millions?: {
+    total: number
+    same_day_multi_ge2: number
+    same_day_multi_ge2_pct: number
+    same_day_large_ge10: number
+    same_day_large_ge10_pct: number
+  }
+  top_5_utc_days: { utc_date: string; count: number; d1_usd_millions?: number }[]
+}
+export type ClusterTrackerAudit = {
+  schema_version: string
+  batch_clustering: Record<
+    | "eth_usdt_freeze_starts_6_4y"
+    | "eth_usdc_freeze_starts_6_4y"
+    | "eth_usdt_unfreezes_6_4y"
+    | "eth_usdc_unfreezes_6_4y"
+    | "tron_usdt_additions_33m_aligned",
+    BatchClusterBucket
+  >
+  cross_issuer_dual_blacklist: {
+    dual_address_count: number
+    tether_first_count: number
+    tether_first_pct: number
+    circle_first_count: number
+    circle_first_pct: number
+    same_second_count: number
+    within_24h_count: number
+    within_24h_pct: number
+    same_utc_day_count: number
+    same_utc_day_pct: number
+    within_7d_count: number
+    within_7d_pct: number
+    median_abs_lag_days: number
+    dual_d1_usdt_millions: number
+    dual_d1_usdc_millions: number
+    dual_d1_usdt_share_pct: number
+    dual_d1_usdc_share_pct: number
+  }
+  judicial_and_public_linkage: {
+    registry_case_count: number
+    match_tier_counts: Record<string, number>
+    van_loon_tornado_cash_delisting: {
+      usdc_unfrozen_2025_03_22: number
+      usdt_unfrozen_2025_03_24: number
+      exact_dual_issuer_overlap: number
+      known_tornado_anchors_in_overlap: number
+      known_tornado_anchors_total: number
+      usdc_original_freeze_dates: Record<string, number>
+      usdt_original_freeze_dates: Record<string, number>
+    }
+    may_2026_coordinated_unfreeze_wave: {
+      usdc_unfrozen_2026_05_12: number
+      usdt_unfrozen_2026_05_14: number
+      exact_dual_issuer_overlap: number
+    }
+    doj_ddc_225m_civil_forfeiture: {
+      freeze_date_utc: string
+      frozen_address_count: number
+      frozen_d1_usd_millions: number
+      disposition_date_utc: string
+      days_between_freeze_and_disposition: number
+      burned_address_count: number
+      unfrozen_address_count: number
+      burned_exact_usd: string
+      burned_usd_millions: number
+    }
+  }
+  tracker_discrepancies: {
+    audit_verified_baseline_eth_6_4y: {
+      genuine_starts_total: number
+      genuine_starts_usdt: number
+      genuine_starts_usdc: number
+      active_d2_usdt_count: number
+      active_d2_usdc_count: number
+      d1_combined_usd_millions: number
+      d2_combined_usd_millions: number
+    }
+    naive_raw_log_tracker_errors: {
+      r9_duplicate_non_transitions_total: number
+      r9_usdt: number
+      r9_usdc: number
+      burned_still_frozen_usdt_omitted_count: number
+      burned_still_frozen_usdt_omitted_d2_millions: number
+      naive_d1_plus_d2_double_count_millions: number
+      naive_d1_plus_d2_ratio_vs_d2: number
+      static_post_delisting_sdn_missed_tornado_addresses: number
+    }
+    aligned_33m_external_trackers: {
+      eth_primary_additions: number
+      eth_usdt_lawyer_observations: number
+      eth_usdt_lawyer_shortfall_pct: number
+      eth_usdt_lawyer_balance_agree: number
+      eth_usdt_lawyer_balance_differ: number
+      eth_usdt_lawyer_balance_differ_pct: number
+      tron_primary_additions: number
+      tron_tronscan_observations: number
+      tron_tronscan_shortfall_pct: number
+      tron_usdt_lawyer_observations: number
+      tron_usdt_lawyer_shortfall_pct: number
+      tron_overlap_records: number
+      tron_overlap_agree: number
+      tron_overlap_differ: number
+      tron_overlap_differ_pct: number
+    }
+  }
+}
+export type CourtFilingRow = {
+  case_id: string
+  case_title: string
+  forum_or_source: string
+  public_date_utc: string
+  chain_scope: string
+  disclosed_amount_usd: string
+  disclosed_address_count: string
+  match_tier: string
+  matched_onchain_events: string
+  onchain_verified_summary: string
+  audit_caveat: string
+  source_url: string
+}
+export type Overview = {
+  served_at: string
+  analysis: ReviewAnalysis | null
+  aligned_study: AlignedStudy | null
+  archive_baseline: ArchiveBaseline | null
+  rolling_archive: RollingArchive | null
+  ofac_outflows: OfacOutflowsSummary | null
+  high_impact_outflows: HighImpactOutflowsSummary | null
+  contract_targets: ContractTargetsSummary | null
+  cluster_tracker_audit: ClusterTrackerAudit | null
+  court_filings: CourtFilingRow[]
+  featured_addresses: FeaturedAddress[]
+  lambda_summary: LambdaSummary | null
+  interval_seconds: number
+  study: {
+    window_start: string
+    window_end_exclusive: string
+    history: HistoryRow[]
+    binance_coverage: Record<Chain, WalletCoverage>
+    cases: Match[]
+  }
+  live: Record<Chain, Worker>
+}
+
+export const chains = ["ethereum", "tron"] as const
+export const chainNames: Record<Chain, string> = { ethereum: "Ethereum", tron: "TRON" }
+export const eventNames: Record<EventType, string> = { freezing: "加黑", unfreezing: "移除", destruction: "销毁" }
+export const formatNumber = (value: number | null | undefined) =>
+  value == null ? "—" : new Intl.NumberFormat("en-US").format(value)
+export const utc = (value: string | number | null | undefined) =>
+  value == null ? "—" : new Date(value).toISOString().slice(0, 19).replace("T", " ") + " UTC"
+
+export type TrendPoint = {
+  month: string
+  eth_usdt_freezing: number
+  eth_usdt_unfreezing: number
+  eth_usdc_freezing: number
+  eth_usdc_unfreezing: number
+  tron_usdt_freezing: number
+  tron_usdt_unfreezing: number
+}
+export type ReviewAnalysis = {
+  trend: TrendPoint[]
+  trend_start: string
+  trend_end_exclusive: string
+  trend_totals: Omit<TrendPoint, "month">
+  history_counts: Record<string, number>
+  supplied_logs: number
+  cutoff_pin: number
+  balance_groups: {
+    token: string; wallets: number; balance_raw: string; decimals: number; top_10_share: number | null
+  }[]
+  reconstructed_rows: number
+  cutoff_omissions_by_last_event: Record<string, number>
+  consistency: Record<string, number>
+  manual_sample: number
+  manual_completed: number
+  ofac_designations: number
+  ofac_snapshot_days: string[]
+  ofac_versions: string[]
+  ofac_coverage: { chain: Chain; labeled_addresses: number; logs: number; matched_logs: number; matched_addresses: number }[]
+  old_manifest_exact_matches: string[]
+  old_manifest_file_count: number
+}
+
+
+
+export type AlignedStudy = {
+  start_utc: string
+  end_exclusive_utc: string
+  decimals: number
+  events: number
+  cutoff_rows: number
+  tron_burn_receipt_checks: number
+  cutoff_blocks: Record<Chain, { number: number; hash: string; timestamp_ms: number }>
+  trend: TrendPoint[]
+  trend_totals: Omit<TrendPoint, "month">
+  months: { month: string; ethereum_destroyed_raw: string; tron_destroyed_raw: string }[]
+  chains: {
+    chain: Chain
+    freezing_logs: number
+    unfreezing_logs: number
+    destruction_logs: number
+    destroyed_raw: string
+    cutoff_active_from_events: number
+    cutoff_balance_verified: number
+    cutoff_verified_balance_raw: string | null
+    blocks_with_known_add_balance: number
+    tronscan_observations: number
+    secondary_observations: number
+    two_values_agree: number
+    two_values_differ: number
+  }[]
+}

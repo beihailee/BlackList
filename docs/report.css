@@ -1,0 +1,241 @@
+:root {
+  color-scheme: light;
+  font-family: "Iowan Old Style", "Palatino Linotype", Georgia, "Songti SC", serif;
+  color: #141c2c;
+  background: #edf1f6;
+  font-size: 16px;
+}
+
+body {
+  max-width: 860px;
+  margin: 36px auto;
+  background: #ffffff;
+  padding: clamp(28px, 5vw, 60px) clamp(28px, 6vw, 68px);
+  line-height: 1.66;
+  border-radius: 10px;
+  border: 1px solid #d9e1ec;
+  box-shadow: 0 8px 28px -12px rgba(15, 23, 42, 0.10);
+  box-sizing: border-box;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, h4 {
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", Arial, sans-serif;
+  color: #0f172a;
+  line-height: 1.24;
+  letter-spacing: -0.02em;
+}
+
+h1 {
+  font-size: clamp(24px, 3.2vw, 31px);
+  font-weight: 700;
+  margin: 0 0 10px;
+}
+
+h1 + p {
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Arial, sans-serif;
+  color: #475569;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  margin: 0 0 24px;
+  padding-bottom: 18px;
+  border-bottom: 2px solid #0f172a;
+}
+
+h2 {
+  font-size: 1.25rem;
+  font-weight: 680;
+  margin: 2.1em 0 0.7em;
+  padding-top: 14px;
+  border-top: 1px solid #e2e8f0;
+}
+
+h1 + p + h2 {
+  margin-top: 1.2em;
+  padding-top: 0;
+  border-top: none;
+}
+
+h3 {
+  font-size: 1.03rem;
+  font-weight: 650;
+  margin: 1.55em 0 0.55em;
+  color: #1e293b;
+}
+
+h4 {
+  font-size: 0.95rem;
+  font-weight: 650;
+  margin: 1.3em 0 0.45em;
+  color: #334155;
+}
+
+hr {
+  display: none;
+}
+
+p {
+  margin: 0.75em 0;
+  text-wrap: pretty;
+}
+
+ul, ol {
+  padding-left: 1.4em;
+  margin: 0.75em 0;
+}
+
+li + li {
+  margin-top: 0.48em;
+}
+
+code {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 0.84em;
+  background: #f1f5f9;
+  color: #1e293b;
+  border-radius: 4px;
+  padding: 0.1em 0.34em;
+  overflow-wrap: anywhere;
+}
+
+pre {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 14px 16px;
+  overflow-x: auto;
+  line-height: 1.5;
+  margin: 1.1em 0;
+}
+
+pre code {
+  background: transparent;
+  padding: 0;
+  font-size: 0.8125rem;
+}
+
+a {
+  color: #2449c8;
+  text-decoration: none;
+  border-bottom: 1px solid rgba(36, 73, 200, 0.25);
+}
+a:hover {
+  border-bottom-color: #2449c8;
+}
+
+/* Booktabs-style scholarly tables */
+table {
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Arial, sans-serif;
+  border-collapse: collapse;
+  font-size: 0.84rem;
+  width: 100%;
+  margin: 1.3em 0;
+  border-top: 1.5px solid #0f172a;
+  border-bottom: 1.5px solid #0f172a;
+  font-variant-numeric: tabular-nums;
+}
+
+thead th {
+  background: #f8fafc;
+  color: #0f172a;
+  font-weight: 650;
+  padding: 0.62em 0.75em;
+  border-bottom: 1px solid #94a3b8;
+  text-align: left;
+  vertical-align: bottom;
+}
+
+tbody td {
+  padding: 0.56em 0.75em;
+  border-bottom: 1px solid #e2e8f0;
+  vertical-align: top;
+}
+
+tbody tr:last-child td {
+  border-bottom: none;
+}
+
+figure {
+  margin: 1.5em 0 1.7em;
+  padding: 14px 16px 12px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  break-inside: avoid;
+}
+
+figure img {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: 0 auto;
+}
+
+figcaption {
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Arial, sans-serif;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  color: #475569;
+  margin-top: 10px;
+  padding-top: 9px;
+  border-top: 1px solid #edf2f7;
+}
+
+.table-caption {
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Arial, sans-serif;
+  font-size: 0.84rem;
+  color: #1e293b;
+  margin: 1.35em 0 0.35em;
+  break-after: avoid;
+}
+
+@media (max-width: 900px) {
+  body {
+    margin: 0;
+    border-radius: 0;
+    border: none;
+    box-shadow: none;
+  }
+  table {
+    display: block;
+    overflow-x: auto;
+  }
+}
+
+@media print {
+  @page {
+    size: A4;
+    margin: 18mm 16mm;
+  }
+  :root {
+    background: #ffffff;
+  }
+  body {
+    margin: 0;
+    padding: 0;
+    border: none;
+    box-shadow: none;
+    max-width: none;
+    font-size: 10.2pt;
+    line-height: 1.52;
+  }
+  h1 {
+    font-size: 17pt;
+  }
+  h2 {
+    font-size: 12.5pt;
+    margin-top: 1.5em;
+    break-after: avoid;
+  }
+  h3, h4 {
+    break-after: avoid;
+  }
+  table {
+    font-size: 8.6pt;
+    break-inside: avoid;
+  }
+  a {
+    color: #141c2c;
+    border-bottom: none;
+  }
+}

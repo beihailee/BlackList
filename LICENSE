@@ -1,0 +1,22 @@
+MSBD 5017 Course Project — Academic Review & Non-Commercial Research Reuse License
+==================================================================================
+
+Copyright (c) 2026 PENG Beining, CHANG Juxiao, LI Mingzheng (HKUST).
+
+1. Scope of Authorship
+   Raw blockchain logs, archival smart-contract state reads, OFAC SDN XML records,
+   and Binance Proof-of-Reserves wallet disclosures originate from public ledgers
+   and official public disclosures. The curated dataset tables, schema definitions,
+   analysis/verification scripts, figures, and written reports in this archive are
+   authored by the project team for MSBD 5017 (Topic 8).
+
+2. Permitted Use (Academic Review & Research Reuse Only)
+   Permission is granted solely for course evaluation, peer/academic review,
+   offline reproducibility verification, and non-commercial academic research
+   with proper attribution. Commercial use, commercial redistribution, or use for
+   operational freeze-evasion / front-running purposes is not permitted.
+
+3. Third-Party Components
+   Third-party frontend libraries bundled or referenced under `dashboard/` retain
+   their respective open-source licenses (e.g., MIT) as recorded in their own
+   package manifests and license files.

@@ -1,4 +1,4 @@
-# 受限子样本的 timing-gap 与 exchange-outflow 分析（工单 08）
+# 受限子样本的 timing-gap 与 exchange-outflow 分析
 
 入口：`python scripts/reconstruct_restricted.py`（读工单 05 的核心集与工单 06 的匹配层，写独立目录）。
 离线复核：`python scripts/reconstruct_restricted.py --check`。
@@ -194,4 +194,3 @@ F 是临时探针，只用于证明"有数据时这条路能算"，不留产物�
    子集为空时不会被真实数据触发；timing 侧的日期规则已由 189 条实际 episode 起点覆盖。
    断言写在 `report.json` 的 `rule_checks`，`--check` 会重跑，验证边界仍是输出本身。
 6. **人工签署按抽样完成**（26 行，`pbn`，2026-11-17，26/26 `match`），不覆盖本批受限表逐行。
-7. 仓库仍不是 git 仓库（`git status` 报 not a repository），无法按流程提交分支。

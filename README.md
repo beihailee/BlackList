@@ -1,10 +1,48 @@
-# BlackList — 可观测稳定币冻结事件
+# BlackList — Observable Stablecoin Blacklist Events (Ethereum & TRON)
 
-把 Ethereum 上 USDT / USDC 的公开冻结事件（`freezing` / `unfreezing` / `destruction`）重建为可复核的
-事件表、余额表与验证表。观察期区块 10,274,701–26,404,630，5,970 个事件，67 项契约审计全部通过。
+MSBD5017 Topic 8 · PENG Beining, CHANG Juxiao, LI Mingzheng
 
-链上可见的事实被记录；冻结原因、执法请求时间、地址实体归属、跨链迁移不在数据中，也不做推断。
-数据集说明见 `DATASET.md`，事件定义见 `docs/definitions.md`，字段与排除规则见 `docs/data-dictionary.md`。
+> **English Quick Start (for graders & reviewers)**
+> - **Final empirical report**: [docs/final-report.html](docs/final-report.html) ([Markdown](docs/final-report.md))
+> - **Offline verification & tests** (Python 3.10+, stdlib only):
+>   ```bash
+>   python3 scripts/verify_delivery.py
+>   python3 -m unittest discover -s tests -v
+>   # Optional: live spot-check of historical Ethereum D1/D2 balances against 2 free archive RPCs (no API key)
+>   python3 scripts/verify_archive_balances_online.py --samples 12
+>   ```
+> - **Launch local dashboard with live Ethereum & TRON sync**: double-click `启动审核看板.command` (macOS) or run `python3 scripts/dashboard.py --live --port 8778 --open`, then open <http://127.0.0.1:8778>. For offline snapshot-only viewing, run `python3 scripts/dashboard.py --port 8778`.
+> - **Two-layer study architecture**:
+>   1. *Aligned cross-chain dataset* (`2024-01-01` to `2026-10-01` UTC exclusive, 33 complete months): 13,647 event logs and 11,786 USDT cutoff-address rows, 100% byte-identical offline replay.
+>   2. *Extended historical baseline & continuous live monitoring* (`2020-06-16` to `2026-11-13` UTC snapshot + `--live` incremental workers): 5,970 Ethereum logs, 10,251 TRON USDT logs, and the dated Binance disclosed-wallet case (`2022-11-10` disclosure vs. `2026-10-29` dual USDT/USDC freeze).
+
+---
+
+MSBD5017 Topic 8 研究 Ethereum 和 TRON 上可观测的稳定币黑名单事件。课程交付版包括同窗固定研究数据集、历史基线快照、持续实时采集看板和 Binance 公开钱包案例。
+
+## 同窗研究数据集与看板
+
+双击 `启动审核看板.command` 可在 <http://127.0.0.1:8778> 启动实时同步模式查看新版（默认带 `--live`）。趋势图和金额区都使用 2024-01-01 至 2026-10-01（UTC，不含结束点）的 33 个完整月份。逐笔事件、月度汇总、期末地址与来源清单可从看板下载。离线快照浏览可运行 `python3 scripts/dashboard.py --port 8778`。 [数据字典和复现命令](docs/aligned-study.md)
+
+## 快速入口
+
+| 任务 | 入口 |
+| --- | --- |
+| 启动实时看板 | 双击 `启动审核看板.command`，或运行 `python3 scripts/dashboard.py --live --port 8778 --open` |
+| 离线快照浏览 | 运行 `python3 scripts/dashboard.py --port 8778`，打开 <http://127.0.0.1:8778> |
+| 检查交付数据（离线，Python 3.10+ 标准库） | `python3 scripts/verify_delivery.py` |
+| 运行单元测试（离线，Python 3.10+ 标准库） | `python3 -m unittest discover -s tests -v`（16 项测试） |
+| 复现论文统计与聚类/追踪器审计（离线，Python 3.10+ 标准库） | `python3 scripts/compute_revision_stats.py` · `python3 scripts/analyze_clusters_and_discrepancies.py` |
+| 重绘论文图表（离线，需 `matplotlib`、`numpy`） | `python3 scripts/generate_paper_figures.py --lang both` |
+| 可选联网复核与重抓（需公网 RPC 端点） | `python3 scripts/verify_delivery.py --online` · `scripts/analyze_contract_targets.py` · `scripts/analyze_ofac_outflows.py` · `scripts/analyze_high_impact_outflows.py` |
+| 重建历史与同窗统计 | `python3 scripts/build_study.py` · `python3 scripts/build_aligned_study.py` |
+| 阅读报告 | [英文报告](docs/final-report.html) · [本机交付与答辩](docs/delivery.md) · [项目复检](docs/delivery-review.md) |
+
+固定快照包含 Ethereum 5,970 条及 TRON 10,251 条日志。Binance 披露的一个 Ethereum 钱包匹配到两条冻结日志。解压课程交付包即可从本地快照运行，Python 3.10+ 即可启动。首次增量采集会在自己的本机目录中生成断点。单独从 Git 克隆时，请同时取得交付包中的固定 `data/observations/` 文件。
+
+## 原 Ethereum 归档研究
+
+下方命令适用于原始 Ethereum USDT / USDC 余额、OFAC 和证据审计。原研究记录中的 67 项审计需要其归档输入和批次文件。参见 [数据卡](DATASET.md) 和 [归档复现说明](docs/reproduction.md)。
 
 ## 环境
 
@@ -122,15 +160,14 @@ python scripts/build_dataset_manifest.py [--check]             # 生成 / 校验
 
 - `data_digest` 剔除四个抓取时刻字段，同一输入必须同值；`artifact_digest` 是落盘字节摘要，含抓取时刻，
   `--refresh` 后会变。重放不改变记录与余额，只改变取证时刻。
-- 只覆盖 Ethereum 的 USDT / USDC。Tron 在 `chain_registry` 中仅登记为 `registered_pending`，未采集。
+- 原 Ethereum 归档基线批次只覆盖 Ethereum 的 USDT / USDC（`chain_registry` 中 TRON 为 `registered_pending`）；后续扩展的同窗研究版与实时采集看板已完整覆盖 Ethereum（USDT/USDC）与 TRON（USDT）跨链事件，仅 TRON 历史任意区块归档余额因公共节点限制不可用。
 - 匹配子集只占全部事件的一小部分（193 / 5,970 事件、94 / 3,753 地址），结论不得外推；
   `unmatched` 不等于“未受制裁”。
 - 5 项已登记缺口见 `docs/known-issues.md` §2，完整方法见 `docs/reproduction.md`。
 
 ## 许可与引用
 
-链上原始数据来自公开账本；整理、字典与脚本由项目组完成。**许可尚未指定**，在项目负责人确定前仅供
-内部研究与评审使用，不对外分发。
+链上原始数据来自公开账本；整理、数据字典、分析脚本与报告由项目组完成。本交付包内项目组原创产物**仅限课程评审与非商业学术研究复用**（详见根目录 [`LICENSE`](LICENSE)）；`dashboard/` 中涉及的第三方前端依赖保留其各自原有开源许可。
 
 > PENG Beining, CHANG Juxiao, LI Mingzheng. *Observable Stablecoin Freeze Events: A Reproducible
 > Ethereum Dataset with Documented Gaps*. MSBD5017 project, 2026.
