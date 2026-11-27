@@ -8,8 +8,16 @@ venv/
 __pycache__/
 *.py[cod]
 
-# 数据文件（由 DATASET.md 的重建命令从固定快照生成，不入库）
+# 数据文件（固定快照与观测产物不入库；数据包见 ARTIFACTS.md）
 data/
+
+# 看板前端依赖（构建产物 dashboard/dist 需要入库，依赖不入库）
+dashboard/node_modules/
+
+# LaTeX 中间产物（PDF/TeX/HTML 入库，aux/log/out 不入库）
+docs/*.aux
+docs/*.log
+docs/*.out
 
 # 临时工作目录
 .scratch/
@@ -34,9 +42,5 @@ Thumbs.db
 .mypy_cache/
 .ipynb_checkpoints/
 .hypothesis/
-build/
-dist/
 *.egg-info/
-
-# 日志
 *.log

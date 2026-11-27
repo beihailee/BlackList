@@ -1,0 +1,13 @@
+{
+  "study_cutoff_utc_exclusive": "2026-11-13T07:44:48Z",
+  "files_sha256": {
+    "data/observations/ethereum-study/ethereum-logs.json": "acf1894e284b8baa9603969d285565861e73222db6c482234e36b48dd7f7075d",
+    "data/observations/ethereum-study/ethereum-source.json": "588c85590b5b9bc38dce4258d7de6afcb1bceca0a5fd8dc052a6fd162ba76a33",
+    "data/observations/tron/events.csv": "28a182d07796e7ad681ca52b649cdb324f59684d628fcdd0f29b6e7fb01e0697",
+    "data/observations/tron/receipt_sample.csv": "2ec7d63280fd4f75b7c83975d943036e24cb8025c061297d1c2ac80188ed8d08",
+    "data/observations/tron/summary.json": "a224b599d70d7d48cd7afa589e303a58cd6dd7b45edab6adf74ed1c8e419459c",
+    "data/observations/tron/tron-boundaries.json": "9023efae35c9921aab79408e24ea5700ea0842882a48fa294d938155fa778534",
+    "config/binance_wallets_2022.csv": "dd173489ef655d7030cad82c45c0e59ef32c40963e84587f5c3900c0bb807713",
+    "config/binance_case_evidence.json": "f0cf458e83e9dea45eeef774af31591c5ceb76415a776c8a1849d6c41aa3796c"
+  }
+}

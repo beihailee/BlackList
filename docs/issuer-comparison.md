@@ -1,4 +1,4 @@
-# 同口径 issuer 描述性比较与敏感性分析（工单 07）
+# 同口径 issuer 描述性比较与敏感性分析
 
 入口：`python scripts/reconstruct_comparison.py`（读工单 05 的核心集与工单 06 的匹配层，写独立目录）。
 离线复核：`python scripts/reconstruct_comparison.py --check`。
@@ -198,4 +198,3 @@ E/F 的批次在验证后删除，只保留基线交付；它们的所有参数�
    2026-11-17 签署（26/26 `match`），覆盖验证行而非比较表逐行签字。
 7. **D2 总体大于事件地址集**：29 个观察期前冻结、观察期内无事件的 USDT 地址只进入 D2
    余额行，不进入事件表；因此 D2 地址数（2,867）不能与事件涉及地址数（3,179）相减或对齐。
-8. 仓库仍不是 git 仓库（`git status` 报 not a repository），无法按流程提交分支。

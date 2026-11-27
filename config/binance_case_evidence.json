@@ -1,0 +1,16 @@
+{
+  "transactions": {
+    "0x312e166cb9e602582f426288f755a4b08e1eddb456b7e4bd614adae11080d305": {
+      "block": 26301278,
+      "time_utc": "2026-10-29T22:06:23Z",
+      "source": "https://binancebreach.com/freezes",
+      "evidence_basis": "Independently published reconstruction of public Ethereum transaction logs"
+    },
+    "0xb57c2143508019ac592a9dadb988b39003589f6f54c1924d4163f60520a784f5": {
+      "block": 26301812,
+      "time_utc": "2026-10-29T23:53:35Z",
+      "source": "https://binancebreach.com/freezes",
+      "evidence_basis": "Independently published reconstruction of public Ethereum transaction logs"
+    }
+  }
+}
