@@ -283,6 +283,40 @@ export type SecondSourceChain = {
   second_sha256: string | null
 }
 
+export type WalletGraphCluster = {
+  members: number
+  cohorts: Record<string, number>
+  shared_counterparties: number
+  labelled_shared_counterparties: number
+  top_counterparties: { address: string; seeds: number; label: string; amount_token: string }[]
+  dominant_entity: string
+  entity_purity: number | null
+  captioned_members: number
+  entities: Record<string, number>
+  member_addresses: string[]
+}
+
+export type WalletGraph = {
+  schema_version: string
+  generated_at_utc: string
+  decimals: number
+  window: string
+  excluded_seeds: string[]
+  seeds: { total: number; ofac_matched_starts: number; oct29_2026_cluster: number }
+  shared_counterparties: number
+  totals: {
+    clusters: number
+    clustered_seeds: number
+    unclustered_seeds: number
+    clusters_with_entity: number
+    captioned_seeds: number
+    mean_entity_purity: number | null
+  }
+  clusters: WalletGraphCluster[]
+  source: { edges_csv: string; sha256: string; query: string; execution_id: string; labels: string; entities: string }
+  file: { path: string; sha256: string | null }
+}
+
 export type OutflowSensitivityWindow = {
   events: number
   events_with_outflow: number
@@ -469,6 +503,7 @@ export type Expansion = {
   sanctions_multi_list: SanctionsMultiList | null
   court_dockets: CourtDockets | null
   outflow_sensitivity: OutflowSensitivity | null
+  wallet_graph: WalletGraph | null
   warnings: string[]
   sources: { path: string; present: boolean; sha256: string | null }[]
 }

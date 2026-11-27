@@ -58,6 +58,7 @@ SEC = {
     "sanctions_multi": Path("data/observations/expansion/sanctions_multi_list.json"),
     "court_dockets": Path("data/observations/expansion/court_dockets.json"),
     "outflow_sensitivity": Path("data/observations/expansion/outflow_window_sensitivity.json"),
+    "wallet_graph": Path("data/observations/expansion/wallet_graph.json"),
     "aligned_events": Path("data/observations/aligned-study/events.csv"),
     "eth_block_times": Path("data/observations/expansion/ethereum_log_times.json"),
     "ethereum_logs": Path("data/observations/ethereum-study/ethereum-logs.json"),
@@ -518,6 +519,16 @@ def second_source_block(root: Path) -> dict | None:
     }
 
 
+def wallet_graph_block(root: Path) -> dict | None:
+    """C1: shared-counterparty graph clusters with OFAC entity purity."""
+    path = root / SEC["wallet_graph"]
+    data = _json(path)
+    if not data:
+        return None
+    return {**data, "file": {"path": str(SEC["wallet_graph"]),
+                             "sha256": sha256(path) if path.is_file() else None}}
+
+
 def outflow_sensitivity_block(root: Path) -> dict | None:
     """A11: how the labeled-exchange share moves with the pre-freeze window."""
     path = root / SEC["outflow_sensitivity"]
@@ -639,6 +650,7 @@ def build(root: Path | str = ROOT, *, use_cache: bool = True) -> dict:
     sanctions_multi = sanctions_multi_list_block(root)
     court_dockets = court_dockets_block(root)
     outflow_sensitivity = outflow_sensitivity_block(root)
+    wallet_graph = wallet_graph_block(root)
     warnings = []
     for chain in CHAINS:
         block = chains[chain]
@@ -656,6 +668,9 @@ def build(root: Path | str = ROOT, *, use_cache: bool = True) -> dict:
         warnings.append("exchange labels: Ethereum 事件缺失，标签重叠只在 Base/Arbitrum 上计算")
     if outflows is None:
         warnings.append("outflows: 未找到 canonical 摘要（先运行 scripts/import_dune_exchange_outflows.py）")
+    if wallet_graph is None:
+        warnings.append("wallet_graph: 未找到转账图聚类结果"
+                        "（docs/dune-sql/wallet_graph_shared_counterparties.sql + analyze_wallet_graph.py）")
     if outflow_sensitivity is None:
         warnings.append("outflows: 未找到窗口敏感性结果"
                         "（docs/dune-sql/outflow_window_sensitivity.sql + analyze_outflow_window_sensitivity.py）")
@@ -699,6 +714,7 @@ def build(root: Path | str = ROOT, *, use_cache: bool = True) -> dict:
         "sanctions_multi_list": sanctions_multi,
         "court_dockets": court_dockets,
         "outflow_sensitivity": outflow_sensitivity,
+        "wallet_graph": wallet_graph,
         "warnings": warnings,
         "sources": [
             {
@@ -751,6 +767,10 @@ def main() -> None:
         second = payload.get("second_source") or {}
         for chain, block in (second.get("chains") or {}).items():
             print(f"second-source {chain}: {block['mode']} matched={block['matched']} identical={block['identical']}")
+        wg = payload.get("wallet_graph") or {}
+        if wg:
+            print(f"wallet-graph: {wg['totals']['clusters']} clusters / {wg['totals']['clustered_seeds']} seeds, "
+                  f"purity={wg['totals']['mean_entity_purity']}")
         os_ = payload.get("outflow_sensitivity") or {}
         if os_:
             for cohort, block in os_["cohorts"].items():

@@ -234,6 +234,32 @@ def fixture_root(temp: Path, *, with_ethereum: bool = False, declare_integrity: 
         "evidence": {"csv": "data/observations/expansion/sanctions_multi_list_matches.csv"},
     })
 
+    write_json(root / "data/observations/expansion/wallet_graph.json", {
+        "schema_version": "wallet_graph.v1",
+        "generated_at_utc": "2026-11-27T13:08:00+00:00",
+        "decimals": 6,
+        "window": "冻结前 7 天（每个种子独立窗口）",
+        "excluded_seeds": ["0x28c6c06298d514db089934071355e5743bf21d60"],
+        "seeds": {"total": 2, "ofac_matched_starts": 1, "oct29_2026_cluster": 1},
+        "shared_counterparties": 2,
+        "totals": {"clusters": 1, "clustered_seeds": 2, "unclustered_seeds": 0,
+                   "clusters_with_entity": 1, "captioned_seeds": 2, "mean_entity_purity": 1.0},
+        "clusters": [{
+            "members": 2, "cohorts": {"ofac_matched_starts": 1, "oct29_2026_cluster": 1},
+            "shared_counterparties": 2, "labelled_shared_counterparties": 1,
+            "top_counterparties": [{"address": "0x" + "b" * 40, "seeds": 2, "label": "Binance",
+                                    "amount_token": "100"}],
+            "dominant_entity": "Lazarus Group", "entity_purity": 1.0, "captioned_members": 2,
+            "entities": {"Lazarus Group": 2},
+            "member_addresses": [ADDRESS_A, ADDRESS_B],
+        }],
+        "source": {"edges_csv": "data/observations/expansion/wallet_graph_shared_counterparties.csv",
+                   "sha256": "c" * 64, "query": "docs/dune-sql/wallet_graph_shared_counterparties.sql",
+                   "execution_id": "01M8EHV2QAY3JGDT5V8WNPKFS0",
+                   "labels": "data/raw/exchange_labels/exchange_labels.csv",
+                   "entities": "data/raw/sanctions/sanctions_crypto_wallets.csv"},
+    })
+
     write_json(root / "data/observations/expansion/outflow_window_sensitivity.json", {
         "schema_version": "outflow_window_sensitivity.v1",
         "generated_at_utc": "2026-11-27T13:01:00+00:00",
@@ -692,6 +718,59 @@ class CourtDocketsTest(unittest.TestCase):
             payload = build(root, use_cache=False)
         self.assertIsNone(payload["court_dockets"])
         self.assertTrue(any("courts: 未找到 CourtListener" in w for w in payload["warnings"]))
+
+
+class WalletGraphTest(unittest.TestCase):
+    def test_disjoint_set_and_cluster_purity(self):
+        from analyze_wallet_graph import build_clusters
+
+        seeds = {
+            "0x" + "1" * 40: {"address": "0x" + "1" * 40, "cohort": "ofac_matched_starts", "freeze_time_utc": ""},
+            "0x" + "2" * 40: {"address": "0x" + "2" * 40, "cohort": "ofac_matched_starts", "freeze_time_utc": ""},
+            "0x" + "3" * 40: {"address": "0x" + "3" * 40, "cohort": "oct29_2026_cluster", "freeze_time_utc": ""},
+        }
+        edges = [
+            {"counterparty": "0x" + "a" * 40, "seeds": 2, "members": ["0x" + "1" * 40, "0x" + "2" * 40],
+             "cohorts": ["ofac_matched_starts"], "amount_raw": 100, "transfers": 1},
+        ]
+        labels = {"0x" + "a" * 40: "Binance"}
+        entities = {"0x" + "1" * 40: "Lazarus Group", "0x" + "2" * 40: "Lazarus Group"}
+        clusters, totals = build_clusters(seeds, edges, labels, entities)
+        self.assertEqual(totals["clusters"], 1)
+        self.assertEqual(totals["clustered_seeds"], 2)
+        self.assertEqual(totals["unclustered_seeds"], 1)
+        cluster = clusters[0]
+        self.assertEqual(cluster["dominant_entity"], "Lazarus Group")
+        self.assertEqual(cluster["entity_purity"], 1.0)
+        self.assertEqual(cluster["top_counterparties"][0]["label"], "Binance")
+
+    def test_seed_list_is_parsed_from_dune_array_syntax(self):
+        from analyze_wallet_graph import load_edges
+
+        with tempfile.TemporaryDirectory() as td:
+            path = Path(td) / "edges.csv"
+            path.write_text("counterparty,seeds,seed_list,cohorts,amount_raw,transfers\n"
+                            f"0x{'a'*40},2,[{ADDRESS_A} {ADDRESS_B}],[\'ofac_matched_starts\'],1000,3\n",
+                            encoding="utf-8")
+            edges = load_edges(path)
+        self.assertEqual(len(edges), 1)
+        self.assertEqual(edges[0]["members"], [ADDRESS_A, ADDRESS_B])
+        self.assertEqual(edges[0]["seeds"], 2)
+        self.assertEqual(edges[0]["amount_raw"], 1000)
+
+    def test_block_is_exposed_and_missing_is_warned(self):
+        with tempfile.TemporaryDirectory() as td:
+            payload = build(fixture_root(Path(td)), use_cache=False)
+        block = payload["wallet_graph"]
+        self.assertEqual(block["totals"]["mean_entity_purity"], 1.0)
+        self.assertEqual(block["clusters"][0]["dominant_entity"], "Lazarus Group")
+        self.assertEqual(block["excluded_seeds"], ["0x28c6c06298d514db089934071355e5743bf21d60"])
+        with tempfile.TemporaryDirectory() as td:
+            root = fixture_root(Path(td))
+            (root / "data/observations/expansion/wallet_graph.json").unlink()
+            payload = build(root, use_cache=False)
+        self.assertIsNone(payload["wallet_graph"])
+        self.assertTrue(any("wallet_graph: 未找到转账图聚类结果" in w for w in payload["warnings"]))
 
 
 class OutflowSensitivityTest(unittest.TestCase):

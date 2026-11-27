@@ -32,7 +32,7 @@ from recon.observation import ROOT, utc_now, write_csv, write_json
 
 SCHEMA_VERSION = "sanctions_wallets.v1"
 DEFAULT_URL = "https://data.opensanctions.org/datasets/latest/sanctions/entities.ftm.json"
-FIELDS = ("address address_type entity_id caption schema datasets topics first_seen last_change").split()
+FIELDS = ("address address_type entity_id caption holder_caption schema datasets topics first_seen last_change").split()
 EVM_RE = re.compile(r"^0x[0-9a-f]{40}$")
 TRON_RE = re.compile(r"^T[1-9A-HJ-NP-Za-km-z]{33}$")
 ADDRESS_KEYS = ("publicKey", "cryptoWallet", "address", "walletAddress")
@@ -86,8 +86,28 @@ def entity_wallets(entity: dict) -> list[str]:
     return wallets
 
 
+def resolve_holders(path: Path, holder_ids: set[str]) -> dict[str, str]:
+    """Second pass: map holder entity ids to their captions (entity names)."""
+    captions: dict[str, str] = {}
+    if not holder_ids:
+        return captions
+    with path.open(encoding="utf-8") as stream:
+        for line in stream:
+            if not line.strip():
+                continue
+            try:
+                entity = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            if str(entity.get("id") or "") in holder_ids:
+                captions[str(entity["id"])] = str(entity.get("caption") or "")
+    return captions
+
+
 def filter_rows(path: Path) -> tuple[list[dict], dict]:
     rows: list[dict] = []
+    holder_ids: set[str] = set()
+    holder_by_row: dict[str, str] = {}
     by_dataset: dict[str, int] = {}
     schemas = {"CryptoWallet": 0}
     scanned = 0
@@ -106,13 +126,19 @@ def filter_rows(path: Path) -> tuple[list[dict], dict]:
             wallets = entity_wallets(entity)
             if not wallets:
                 continue
+            properties = entity.get("properties") or {}
+            holders = [str(item) for item in properties.get("holder") or []]
+            holder_ids.update(holders)
+            holder = holders[0] if holders else ""
             datasets = sorted({str(item) for item in entity.get("datasets") or []})
             for wallet in wallets:
+                holder_by_row[str(entity.get("id") or "")] = holder
                 rows.append({
                     "address": wallet if address_type(wallet) == "tron" else wallet.lower(),
                     "address_type": address_type(wallet),
                     "entity_id": str(entity.get("id") or ""),
                     "caption": str(entity.get("caption") or ""),
+                    "holder_caption": "",
                     "schema": schema,
                     "datasets": ";".join(datasets),
                     "topics": ";".join(sorted({str(item) for item in entity.get("topics") or []})),
@@ -121,6 +147,10 @@ def filter_rows(path: Path) -> tuple[list[dict], dict]:
                 })
                 for dataset in datasets:
                     by_dataset[dataset] = by_dataset.get(dataset, 0) + 1
+    holders = resolve_holders(path, holder_ids)
+    for row in rows:
+        entity = holder_by_row.get(row["entity_id"], "")
+        row["holder_caption"] = holders.get(entity, "") if entity else ""
     rows.sort(key=lambda row: (row["address"], row["entity_id"]))
     return rows, {"entities_scanned": scanned, "schemas": dict(sorted(schemas.items(), key=lambda kv: -kv[1])[:8]),
                   "wallets": len(rows), "by_dataset": dict(sorted(by_dataset.items(), key=lambda kv: -kv[1]))}
@@ -131,12 +161,19 @@ def main() -> None:
     parser.add_argument("--url", default=DEFAULT_URL)
     parser.add_argument("--output-dir", type=Path, default=ROOT / "data/raw/sanctions")
     parser.add_argument("--keep-raw", action="store_true", default=True)
+    parser.add_argument("--from-raw", type=Path, default=None,
+                        help="复用已下载的原始 ftm.json（跳过下载，重新过滤）")
     args = parser.parse_args()
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    raw_path = args.output_dir / f"sanctions_entities_{stamp}.ftm.json"
-    print(f"downloading {args.url}")
-    meta = download(args.url, raw_path)
-    print(f"  raw: {raw_path.name} ({meta['bytes'] / 1e6:.1f} MB, sha256 {meta['sha256'][:12]}…)")
+    if args.from_raw:
+        raw_path = args.from_raw
+        meta = {"bytes": raw_path.stat().st_size, "sha256": sha256_file(raw_path)}
+        print(f"reusing {raw_path.name} ({meta['bytes'] / 1e6:.1f} MB)")
+    else:
+        raw_path = args.output_dir / f"sanctions_entities_{stamp}.ftm.json"
+        print(f"downloading {args.url}")
+        meta = download(args.url, raw_path)
+        print(f"  raw: {raw_path.name} ({meta['bytes'] / 1e6:.1f} MB, sha256 {meta['sha256'][:12]}…)")
     rows, stats = filter_rows(raw_path)
     if not rows:
         raise SystemExit("no crypto wallet entities found; check the dataset")

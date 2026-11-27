@@ -89,6 +89,13 @@ STATIC = {
         "data/observations/expansion/exchange_outflows.csv", "text/csv; charset=utf-8"
     ),
     "/tron-aligned-events.csv": ("data/observations/tron-aligned/events.csv", "text/csv; charset=utf-8"),
+    "/wallet-graph.json": (
+        "data/observations/expansion/wallet_graph.json", "application/json; charset=utf-8"
+    ),
+    "/wallet-graph-edges.csv": (
+        "data/observations/expansion/wallet_graph_edges.csv", "text/csv; charset=utf-8"
+    ),
+    "/docs/wallet-graph-clustering.md": ("docs/wallet-graph-clustering.md", "text/plain; charset=utf-8"),
     "/outflow-sensitivity.json": (
         "data/observations/expansion/outflow_window_sensitivity.json", "application/json; charset=utf-8"
     ),

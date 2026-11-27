@@ -6,7 +6,11 @@ import { LiquidSegment } from "../components/LiquidControls"
 
 const amountFmt = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 })
 const tokenFmt = (value?: string | null) => (value == null || value === "" ? "—" : amountFmt.format(Number(value)))
-const pctFmt = (value?: string | null) => (value == null || value === "" ? "—" : `${(Number(value) * 100).toFixed(2)}%`)
+const pctFmt = (value?: string | null) => {
+  if (value == null || value === "") return "—"
+  const pct = Number(value) * 100
+  return `${pct.toFixed(pct !== 0 && Math.abs(pct) < 0.1 ? 3 : 2)}%`
+}
 const shortAddr = (addr: string) => (addr.length > 12 ? `${addr.slice(0, 6)}…${addr.slice(-4)}` : addr)
 
 const CHAIN_META: Record<"base" | "arbitrum", { label: string; color: string; hex: string }> = {
@@ -90,6 +94,7 @@ export function ExpansionView({ data, onSearchAddress }: { data: Overview; onSea
   const sanctions = expansion.sanctions_multi_list
   const courts = expansion.court_dockets
   const sensitivity = expansion.outflow_sensitivity
+  const walletGraph = expansion.wallet_graph
   const blocksecSnapshots = (expansion.tracker_cross_check ?? []).filter(
     (snapshot) => Object.keys(snapshot.by_event_type ?? {}).length > 0,
   )
@@ -749,6 +754,71 @@ export function ExpansionView({ data, onSearchAddress }: { data: Overview; onSea
             <p className="footnote">
               快照 {trackerCoverage.tracker.path}（SHA-256 {trackerCoverage.tracker.sha256.slice(0, 16)}…）；
               覆盖按交易哈希匹配、未做地址/金额二次校验；追踪器口径随快照变化，结论只绑定这一次快照。
+            </p>
+          </div>
+        </section>
+      )}
+
+      {walletGraph && (
+        <section className="panel">
+          <div className="panel-head">
+            <div>
+              <h2>转账图聚类（共同对手方，7 天窗口）</h2>
+              <p>
+                对 105 个冻结种子取冻结前 7 天的直接转入/转出对手方，把共享对手方的种子连通；
+                再用 OpenSanctions 的实体归属（OFAC 持有人名称）检验簇的纯度。
+              </p>
+            </div>
+            <div className="view-actions">
+              <span className={`pill-tag ${(walletGraph.totals.mean_entity_purity ?? 0) >= 0.8 ? "ok" : "warn"}`}>
+                {walletGraph.totals.clusters} 簇 / 纯度 {walletGraph.totals.mean_entity_purity ?? "—"}
+              </span>
+              <a className="btn-outline" href="/docs/wallet-graph-clustering.md" target="_blank" rel="noreferrer">
+                <FileText size={14} aria-hidden />口径与边界
+              </a>
+              <a className="btn-outline" href="/wallet-graph-edges.csv" download>
+                <ArrowDownToLine size={14} aria-hidden />共享对手方
+              </a>
+            </div>
+          </div>
+          <div className="panel-body">
+            <div className="table-wrap">
+              <table className="data-table compact">
+                <thead>
+                  <tr>
+                    <th>簇</th>
+                    <th className="num">成员</th>
+                    <th className="num">共享对手方</th>
+                    <th className="num">有实体标注</th>
+                    <th className="num">纯度</th>
+                    <th>主导实体 / 主要对手方</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {walletGraph.clusters.map((cluster, index) => (
+                    <tr key={index}>
+                      <td><strong>#{index + 1}</strong><div className="muted">{Object.entries(cluster.cohorts).map(([k, v]) => `${k === "oct29_2026_cluster" ? "10-29 集群" : "OFAC"}:${v}`).join(" · ")}</div></td>
+                      <td className="num">{formatNumber(cluster.members)}</td>
+                      <td className="num">{formatNumber(cluster.shared_counterparties)}</td>
+                      <td className="num">{formatNumber(cluster.captioned_members)}</td>
+                      <td className="num">{cluster.entity_purity == null ? "—" : cluster.entity_purity.toFixed(2)}</td>
+                      <td>
+                        <div><strong>{cluster.dominant_entity || "未标注"}</strong></div>
+                        <div className="mono muted" style={{ fontSize: "0.7rem" }}>
+                          {cluster.top_counterparties.slice(0, 3).map((cp) => `${shortAddr(cp.address)}${cp.label ? `(${cp.label})` : ""}`).join(" · ")}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <p className="footnote">
+              种子 {formatNumber(walletGraph.seeds.total)} 个（OFAC {formatNumber(walletGraph.seeds.ofac_matched_starts)} / 集群 {formatNumber(walletGraph.seeds.oct29_2026_cluster)}），
+              共享对手方 {formatNumber(walletGraph.shared_counterparties)} 个；
+              已剔除交易所热钱包种子 <span className="mono">{walletGraph.excluded_seeds.map(shortAddr).join(", ") || "—"}</span>，
+              否则它的三万多个对手方会把所有地址连成一簇。纯度 = 主导实体人数 / 有实体标注的成员数；
+              簇内若主要靠交易所热钱包相连，只能说明"共用交易所通道"，不等于同一实体。
             </p>
           </div>
         </section>
