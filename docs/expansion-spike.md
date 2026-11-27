@@ -1,0 +1,60 @@
+# 扩展可行性 spike：Base / Arbitrum / 公开 tracker API
+
+日期：2026-11-27
+分支：`feat/expansion`（从 `dev` 的 `v1.0-final` 派生）
+目的：验证 W3（Base + Arbitrum）与 W6（tracker 对比）的最小技术前提，确认哪些数据可以直接获取、哪些需要归档/付费端点。
+
+## 1. Base（chain_id 8453）
+
+| 项 | 结果 |
+| --- | --- |
+| USDC 合约 | `0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913`（Circle 原生 USDC） |
+| 事件 topic0（`Blacklisted(address)`） | `0xffa4e6181777692565cf28528fc88fd1516ea86b56da075235fa575af6a4b855`（与 Ethereum USDC 相同） |
+| decimals | 6（`eth_call` 读 `0x313ce567` 返回 6） |
+| 样本事件 | tx `0x32199c14ae4b605595c4eb0e9cc1be8ab2e976884441a2856516337dd1fe6229`，block `54,090,977`，log_index 0，2026-11-06 23:42:51 UTC，被冻结地址 `0x17e7b121c25c23e1b967bfda72b7b45caB5B51E5`，金额 357,995.172242 USDC |
+| 链上复核 | 公共端点 `https://base-rpc.publicnode.com` 的 `eth_getTransactionReceipt` 返回 status=1，且该 tx 在 USDC 合约下恰好 1 条 `Blacklisted` 日志，topic0 匹配；区块头可取 |
+| `eth_getLogs` 区间 | 公共端点**单次最多 50,000 块**（100,000 块返回 `exceed maximum block range: 50000`）；需要分页/专用 provider |
+| 历史余额 | 对 2026-10-29 冻结的 `0x28C6c06298d514Db089934071355E5743bf21d60` 在 `block-1` 查询 `balanceOf` 返回 604,382,274 raw，与 tracker 金额一致 → 该公共端点在**该区块附近**可读历史状态；更早区块仍需验证/归档 provider |
+| 结论 | **事件层完全可行**；余额层需分页 + 归档 provider 验证（不能假设所有历史块都能读） |
+
+## 2. Arbitrum（chain_id 42161）
+
+| 项 | 结果 |
+| --- | --- |
+| USDC 合约 | `0xaf88d065e77c8cC2239327C5EDb3A432268e5831`（Circle 原生 USDC） |
+| 事件 topic0 | 同上 `0xffa4e618…b855` |
+| decimals | 6 |
+| 样本事件 | tx `0xbfd1e8f7799be7c003cfdf2c4267e4f6f464b427a7556f13e95b3faf803c5f0a`，block `526,039,142`，log_index 13，2026-11-20 20:41:30 UTC，地址 `0xb52Dc0c17918812324D019E74C22178B188230C6`，金额 4,188,964.660000 USDC |
+| 链上复核 | 公共端点 `https://arb1.arbitrum.io/rpc` 的 receipt status=1，USDC 合约下 1 条 `Blacklisted` 日志，topic0 匹配 |
+| `eth_getLogs` 区间 | 公共端点接受 5,000,000 块区间（测试窗口返回 3 条日志）；更早/更大区间需实测 |
+| 历史余额 | `head-1,000,000` 的任意地址 `eth_call` 报 `missing trie node`（公共节点非归档）；但最近冻结区块 `block-1` 可读，说明有**有限状态保留窗口** |
+| 结论 | **事件层可行**（注意分页/区间）；余额层需要归档 provider（Alchemy/QuickNode 等）或索引商；否则逐地址标 `archive_state_unavailable` |
+
+## 3. 公开 tracker API（BlockSec USDC Freeze Tracker）
+
+页面：<https://blocksec.ai/ja/usdc-freeze>
+页面使用的公开 API（只读、无需登录）：
+
+```
+GET https://blocksec.ai/usdc-freeze/api/v1/events?limit=100&stablecoin=usdc
+```
+
+- `limit` 最大 100；返回字段包含 `chain_id`、`event_type`（freeze/unfreeze）、`target_address`、`amount`、`raw_event_name`、`tx_hash`、`block_number`、`block_timestamp`、`log_index`、`proposal_id` 等；
+- 最近 100 条 USDC 事件中：Ethereum 75、Base 17、Arbitrum 8（说明三条链都有真实冻结活动，适合做 tracker 对比与链扩展）；
+- 可作为 W6 的 tracker 快照来源之一；正式报告需保存原始响应 + 抓取时间 + sha256 + 定义说明。
+
+## 4. 可行性结论与需要的资源
+
+1. **Base + Arbitrum 事件采集可行**：合约/topic/decimals 已确认，公共 RPC 可验证 receipt/log；需要分页器与边界区块；
+2. **余额不能假设免费可得**：Arbitrum 公共节点明确缺失历史 trie；Base 只验证了近期块。需要：
+   - 归档 RPC（Alchemy/QuickNode/Ankr 等，按链申请）；
+   - 或索引商（Dune/Flipside 等）导出截止余额；
+   - 两者都没有时，逐地址标 `archive_state_unavailable`，不得写 0；
+3. **tracker 对比有可复现入口**：BlockSec API 可直接抓取快照，但需固定时间点与定义；其他 tracker（MistTrack/Bitrace、TronScan、usdt.lawyer）需逐个确认是否有公开 API/页面。
+4. **Dune**：Base/Arbitrum 的 CEX 标签与转账可用同一试用账号导出（见 `docs/dune-trial-plan.md`），但需先确认 curated CEX 数据集是否 gated。
+
+## 5. 下一步
+
+- W3：实现 `config/chains.json` + `scripts/backfill_evm_usdc.py`（分页 + 边界 + 样例复核）；先用 2024-01→2026-10 窗口拉 Base/Arbitrum 事件，再决定余额 provider；
+- W2：按 `docs/dune-trial-plan.md` 启动 3 个试用账号的导出；
+- W6：把 BlockSec API 纳入 tracker 快照器，并记录 `retrieved_at_utc` 与响应 sha256。
