@@ -283,6 +283,56 @@ export type SecondSourceChain = {
   second_sha256: string | null
 }
 
+export type CourtDocket = {
+  docket_id: number
+  case_name: string
+  docket_number: string
+  court: string
+  date_filed: string | null
+  query: string
+  documents_total: number
+  documents_available: number
+  addresses_found: number
+  matched_addresses: number
+  documents: {
+    id: number | null
+    description: string
+    filepath_local: string | null
+    is_available: boolean
+    page_count: number | null
+    document_number: number | null
+    sha256?: string
+    bytes?: number
+    addresses?: string[]
+    error?: string
+  }[]
+}
+
+export type CourtDockets = {
+  schema_version: string
+  generated_at_utc: string
+  source: {
+    api: string
+    storage: string
+    queries: Record<string, string>
+    query_counts: Record<string, number>
+    rate_limit: string
+  }
+  dockets: CourtDocket[]
+  totals: {
+    dockets: number
+    documents_total: number
+    documents_available: number
+    documents_scanned: number
+    unique_addresses: number
+    addresses_in_our_tables: number
+    match_rows: number
+    cases_with_matches: number
+  }
+  addresses: { address: string; chain_hint: string; documents: string[] }[]
+  file: { path: string; sha256: string | null }
+}
+
 export type SanctionsChain = {
   addresses: number
   matched_any: number
@@ -386,6 +436,7 @@ export type Expansion = {
   second_source: SecondSource | null
   tracker_coverage: TrackerCoverage | null
   sanctions_multi_list: SanctionsMultiList | null
+  court_dockets: CourtDockets | null
   warnings: string[]
   sources: { path: string; present: boolean; sha256: string | null }[]
 }

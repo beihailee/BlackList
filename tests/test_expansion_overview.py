@@ -234,6 +234,35 @@ def fixture_root(temp: Path, *, with_ethereum: bool = False, declare_integrity: 
         "evidence": {"csv": "data/observations/expansion/sanctions_multi_list_matches.csv"},
     })
 
+    write_json(root / "data/observations/expansion/court_dockets.json", {
+        "schema_version": "court_dockets.v1",
+        "generated_at_utc": "2026-11-27T12:58:00+00:00",
+        "source": {"api": "https://www.courtlistener.com/api/rest/v4",
+                   "storage": "https://storage.courtlistener.com/",
+                   "queries": {"stablecoin_forfeiture": '"stablecoin" AND "forfeiture"'},
+                   "query_counts": {"stablecoin_forfeiture": 418},
+                   "rate_limit": "free tier 5 requests/minute, 125/day; responses cached on disk"},
+        "dockets": [{
+            "docket_id": 68826717,
+            "case_name": "United States v. 1,168,679 In Funds",
+            "docket_number": "2:24-cv-04640",
+            "court": "District Court, C.D. California",
+            "date_filed": "2024-06-04",
+            "query": "stablecoin_forfeiture",
+            "documents_total": 1,
+            "documents_available": 1,
+            "addresses_found": 2,
+            "matched_addresses": 1,
+            "documents": [{"id": 1, "description": "Complaint", "filepath_local": "recap/gov.uscourts.cacd.1.pdf",
+                           "is_available": True, "page_count": 10, "document_number": 1,
+                           "sha256": "a" * 64, "addresses": [ADDRESS_A, ADDRESS_B]}],
+        }],
+        "totals": {"dockets": 1, "documents_total": 1, "documents_available": 1,
+                   "documents_scanned": 1, "unique_addresses": 2, "addresses_in_our_tables": 1,
+                   "match_rows": 1, "cases_with_matches": 1},
+        "addresses": [{"address": ADDRESS_A, "chain_hint": "evm", "documents": ["68826717", "1"]}],
+    })
+
     write_json(root / "data/observations/trackers/manifest.json", {
         "snapshots": [{
             "source": "blocksec_usdc", "source_name": "BlockSec USDC Freeze Tracker",
@@ -571,6 +600,43 @@ class SanctionsMultiListTest(unittest.TestCase):
             payload = build(root, use_cache=False)
         self.assertIsNone(payload["sanctions_multi_list"])
         self.assertTrue(any("sanctions: 未找到多名单匹配结果" in w for w in payload["warnings"]))
+
+
+class CourtDocketsTest(unittest.TestCase):
+    def test_extract_addresses_normalizes_and_dedupes(self):
+        from collect_courtlistener_dockets import extract_addresses
+
+        text = ("Wallet 0xABCDEF0123456789abcdef0123456789ABCDEF01 and again "
+                "0xabcdef0123456789abcdef0123456789abcdef01; TRON TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t; "
+                "not an address 0x1234")
+        evm, tron = extract_addresses(text)
+        self.assertEqual(evm, {"0xabcdef0123456789abcdef0123456789abcdef01"})
+        self.assertEqual(tron, {"TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t"})
+
+    def test_match_records_links_evm_and_tron(self):
+        from collect_courtlistener_dockets import match_records
+
+        record = {"docket_id": 1, "case_name": "Case", "docket_number": "2:24-cv-1", "court": "C.D. Cal",
+                  "document_id": 7, "document_sha256": "b" * 64,
+                  "evm": [ADDRESS_A], "tron": ["TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t"]}
+        ours = {"ethereum": {ADDRESS_A}, "tron": {"0x" + "a614f803b6fd780986a42c78ec9c7f77e6ded13c"}}
+        matches = match_records([record], ours, ROOT)
+        self.assertEqual({(m["chain"], m["address"]) for m in matches},
+                         {("ethereum", ADDRESS_A), ("tron", "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t")})
+        self.assertEqual(matches[0]["docket_number"], "2:24-cv-1")
+
+    def test_block_is_exposed_and_missing_is_warned(self):
+        with tempfile.TemporaryDirectory() as td:
+            payload = build(fixture_root(Path(td)), use_cache=False)
+        block = payload["court_dockets"]
+        self.assertEqual(block["totals"]["addresses_in_our_tables"], 1)
+        self.assertEqual(block["dockets"][0]["matched_addresses"], 1)
+        with tempfile.TemporaryDirectory() as td:
+            root = fixture_root(Path(td))
+            (root / "data/observations/expansion/court_dockets.json").unlink()
+            payload = build(root, use_cache=False)
+        self.assertIsNone(payload["court_dockets"])
+        self.assertTrue(any("courts: 未找到 CourtListener" in w for w in payload["warnings"]))
 
 
 class OutflowImporterTest(unittest.TestCase):

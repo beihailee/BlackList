@@ -88,6 +88,7 @@ export function ExpansionView({ data, onSearchAddress }: { data: Overview; onSea
   const second = expansion.second_source
   const trackerCoverage = expansion.tracker_coverage
   const sanctions = expansion.sanctions_multi_list
+  const courts = expansion.court_dockets
   const blocksecSnapshots = (expansion.tracker_cross_check ?? []).filter(
     (snapshot) => Object.keys(snapshot.by_event_type ?? {}).length > 0,
   )
@@ -747,6 +748,93 @@ export function ExpansionView({ data, onSearchAddress }: { data: Overview; onSea
             <p className="footnote">
               快照 {trackerCoverage.tracker.path}（SHA-256 {trackerCoverage.tracker.sha256.slice(0, 16)}…）；
               覆盖按交易哈希匹配、未做地址/金额二次校验；追踪器口径随快照变化，结论只绑定这一次快照。
+            </p>
+          </div>
+        </section>
+      )}
+
+      {courts && (
+        <section className="panel">
+          <div className="panel-head">
+            <div>
+              <h2>司法文书地址抽取（CourtListener RECAP）</h2>
+              <p>
+                系统化枚举加密冻结相关联邦案件（稳定币没收、Tether/Circle 冻结诉讼、Tornado Cash 制裁），
+                从免费 RECAP 存档的 PDF 中抽取 EVM / TRON 地址，并与我们的冻结表精确匹配。
+              </p>
+            </div>
+            <div className="view-actions">
+              <span className="pill-tag ok">
+                命中 {formatNumber(courts.totals.addresses_in_our_tables)} 个地址 / {formatNumber(courts.totals.cases_with_matches)} 宗案件
+              </span>
+              <a className="btn-outline" href="/docs/court-dockets.md" target="_blank" rel="noreferrer">
+                <FileText size={14} aria-hidden />口径与边界
+              </a>
+              <a className="btn-outline" href="/court-docket-addresses.csv" download>
+                <ArrowDownToLine size={14} aria-hidden />命中明细
+              </a>
+            </div>
+          </div>
+          <div className="panel-body">
+            <div className="grid-2" style={{ gap: 18 }}>
+              <div className="kv-list">
+                <div className="kv-row">
+                  <span>案件 / 文书（可用 / 总计）</span>
+                  <strong className="tabular">
+                    {formatNumber(courts.totals.dockets)} · {formatNumber(courts.totals.documents_available)} / {formatNumber(courts.totals.documents_total)}
+                  </strong>
+                </div>
+                <div className="kv-row">
+                  <span>已解析文书 / 抽出的唯一地址</span>
+                  <strong className="tabular">
+                    {formatNumber(courts.totals.documents_scanned)} / {formatNumber(courts.totals.unique_addresses)}
+                  </strong>
+                </div>
+                <div className="kv-row">
+                  <span>API 速率与缓存</span>
+                  <strong style={{ fontSize: "0.78rem" }}>{courts.source.rate_limit}</strong>
+                </div>
+                <div className="kv-row">
+                  <span>检索式</span>
+                  <strong style={{ fontSize: "0.76rem" }}>{Object.keys(courts.source.queries).length} 组固定查询</strong>
+                </div>
+              </div>
+              <div className="table-wrap">
+                <table className="data-table compact">
+                  <thead>
+                    <tr>
+                      <th>案件</th>
+                      <th className="num">文书</th>
+                      <th className="num">地址</th>
+                      <th className="num">命中</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {[...courts.dockets]
+                      .filter((row) => row.addresses_found > 0)
+                      .sort((a, b) => b.matched_addresses - a.matched_addresses)
+                      .slice(0, 8)
+                      .map((row) => (
+                        <tr key={row.docket_id}>
+                          <td>
+                            <div style={{ maxWidth: 260, whiteSpace: "normal" }}>{row.case_name}</div>
+                            <div className="muted mono" style={{ fontSize: "0.7rem" }}>
+                              {row.docket_number} · {row.date_filed ?? "—"}
+                            </div>
+                          </td>
+                          <td className="num">{formatNumber(row.documents_available)}</td>
+                          <td className="num">{formatNumber(row.addresses_found)}</td>
+                          <td className="num"><strong>{formatNumber(row.matched_addresses)}</strong></td>
+                        </tr>
+                      ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+            <p className="footnote">
+              只统计免费 RECAP 存档里实际可下载的文书（{formatNumber(courts.totals.documents_available)} / {formatNumber(courts.totals.documents_total)}），
+              未上传的 PACER 文书无法抽取；地址用正则从 PDF 文本提取，命中要求与我们的地址表逐字符一致。
+              检索结果与 PDF 均缓存并记录 SHA-256，重跑不重复消耗 API 额度。
             </p>
           </div>
         </section>
