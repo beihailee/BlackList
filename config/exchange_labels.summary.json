@@ -1,0 +1,21 @@
+{
+  "by_chain": {
+    "arbitrum": 2038,
+    "base": 3250,
+    "ethereum": 4392
+  },
+  "by_source": {
+    "dune_cex_addresses_2026-11-27": 9680
+  },
+  "date_rule": "only label_date < event_date participates in the dated main analysis; undated labels are sensitivity-only (R5)",
+  "dated_labels": 9680,
+  "generated_at_utc": "2026-11-27T10:22:32+00:00",
+  "inputs": {
+    "../dune/cex_addresses.csv": "1242f2d945ff4870413cf3982c6126147de38e054857a9c105ae410a0596c2d1"
+  },
+  "labels": 9680,
+  "output": "data/raw/exchange_labels/exchange_labels.csv",
+  "output_sha256": "7e98e90c9769014883d765923b4a8cb312c596b5bb2a04e3c79f2701ffb9bc4d",
+  "schema_version": "exchange_labels.v1",
+  "undated_labels": 0
+}

@@ -98,3 +98,12 @@ ETHERSCAN_API_KEY=... python3 scripts/backfill_evm_usdc.py --chain base \
 ETHERSCAN_API_KEY=... python3 scripts/backfill_evm_usdc.py --chain arbitrum \
   --start 2024-01-01T00:00:00Z --end 2026-10-01T00:00:00Z
 ```
+
+## 8. 后续：Dune MCP 已跑通（2026-11-27）
+
+Dune 官方 MCP 已接入 DSH（`mcp__dune__*`），因此 Base/Arbitrum 的**历史事件层不再依赖公共 RPC provider**：
+
+- `cex.addresses` 可查：Ethereum 4,392 / Base 3,250 / Arbitrum 2,038 条；已导出 9,680 条带 `added_date` 的标签，见 `docs/dune-worklog.md`；
+- `base.logs` / `arbitrum.logs` 可直接按 `topic0` 查 USDC `Blacklisted/UnBlacklisted`：33 个月窗口内 Base 529 条、Arbitrum 521 条；
+- 因此 **Base/Arbitrum 事件回填改用 Dune 原始日志表**（脚本 `scripts/import_dune_evm_blacklist.py`，已导入 `data/observations/{base,arbitrum}/`）；
+- 仍需 provider 的只剩 **Base/Arbitrum 任意历史区块的 `balanceOf`（截止余额）**；没有归档 provider 时逐地址标 `archive_state_unavailable`。
