@@ -13,6 +13,24 @@ const pctFmt = (value?: string | null) => {
 }
 const shortAddr = (addr: string) => (addr.length > 12 ? `${addr.slice(0, 6)}…${addr.slice(-4)}` : addr)
 
+const provenanceLine = (block?: {
+  data_as_of_utc?: string | null
+  data_as_of_by_chain?: Record<string, string> | null
+  refreshed_at_utc?: string | null
+} | null) => {
+  if (!block?.data_as_of_utc) return null
+  const chains = block.data_as_of_by_chain
+  const chainDetail = chains
+    ? `（${Object.entries(chains).map(([chain, value]) => `${chain} ${String(value).slice(0, 10)}`).join(" / ")}）`
+    : ""
+  return (
+    <>
+      {`数据截至 ${String(block.data_as_of_utc).slice(0, 10)}${chainDetail}`}
+      {block.refreshed_at_utc ? ` · 重算于 ${utc(block.refreshed_at_utc)}` : ""}
+    </>
+  )
+}
+
 const CHAIN_META: Record<"base" | "arbitrum", { label: string; color: string; hex: string }> = {
   base: { label: "Base", color: "var(--eth)", hex: "#2449c8" },
   arbitrum: { label: "Arbitrum", color: "var(--usdc)", hex: "#0a6782" },
@@ -754,6 +772,8 @@ export function ExpansionView({ data, onSearchAddress }: { data: Overview; onSea
             <p className="footnote">
               快照 {trackerCoverage.tracker.path}（SHA-256 {trackerCoverage.tracker.sha256.slice(0, 16)}…）；
               覆盖按交易哈希匹配、未做地址/金额二次校验；追踪器口径随快照变化，结论只绑定这一次快照。
+              <br />
+              {provenanceLine(trackerCoverage)}
             </p>
           </div>
         </section>
@@ -819,6 +839,8 @@ export function ExpansionView({ data, onSearchAddress }: { data: Overview; onSea
               已剔除交易所热钱包种子 <span className="mono">{walletGraph.excluded_seeds.map(shortAddr).join(", ") || "—"}</span>，
               否则它的三万多个对手方会把所有地址连成一簇。纯度 = 主导实体人数 / 有实体标注的成员数；
               簇内若主要靠交易所热钱包相连，只能说明"共用交易所通道"，不等于同一实体。
+              <br />
+              {provenanceLine(walletGraph)}
             </p>
           </div>
         </section>
@@ -888,6 +910,8 @@ export function ExpansionView({ data, onSearchAddress }: { data: Overview; onSea
               {(sensitivity.source.sql_sha256 ?? "").slice(0, 12)}…）。
               份额 = 流向标签交易所的金额 / 同期总流出；OFAC 队列在 6h/12h/1d 窗口内总流出为 0，
               因此显示为「—」而不是 0%。
+              <br />
+              {provenanceLine(sensitivity)}
             </p>
           </div>
         </section>
@@ -1040,6 +1064,8 @@ export function ExpansionView({ data, onSearchAddress }: { data: Overview; onSea
               <span className="mono">{(sanctions.source.raw_sha256 ?? "").slice(0, 16)}…</span>。
               按地址精确匹配（TRON 先转 Base58Check）；"仅非 OFAC"包含 IL MOD 反恐融资钱包清单
               （属政府限制/扣押名单，不等同 OFAC 制裁），结论只做描述、不推断法律状态。
+              <br />
+              {provenanceLine(sanctions)}
             </p>
           </div>
         </section>

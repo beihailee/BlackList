@@ -24,7 +24,8 @@ import hashlib
 import json
 from pathlib import Path
 
-from recon.observation import ROOT, json_file, utc_now, write_csv, write_json
+from recon.observation import ROOT, json_file, write_csv, write_json
+from recon.provenance import max_time_in_csv, min_time, stamps
 
 SCHEMA_VERSION = "sanctions_multi_list.v1"
 ALPHABET = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
@@ -136,9 +137,17 @@ def main() -> None:
     addresses = our_addresses(args.root)
     chains, matches = compare(wallets, addresses)
     summary = json_file(args.summary) if args.summary.is_file() else {}
+    ethereum_source = json_file(ROOT / "data/observations/ethereum-study/ethereum-source.json")
+    cutoffs = {
+        "ethereum": (ethereum_source or {}).get("utc_end_exclusive"),
+        "base": max_time_in_csv(ROOT / "data/observations/base/events.csv", ["block_time_utc"]),
+        "arbitrum": max_time_in_csv(ROOT / "data/observations/arbitrum/events.csv", ["block_time_utc"]),
+        "tron": max_time_in_csv(ROOT / "data/observations/tron-aligned/events.csv", ["timestamp_ms"]),
+    }
+    cutoffs = {chain: value for chain, value in cutoffs.items() if value}
     report = {
         "schema_version": SCHEMA_VERSION,
-        "generated_at_utc": utc_now(),
+        **stamps(args.output, min_time(*cutoffs.values()), by_chain=cutoffs),
         "source": {
             "url": summary.get("source_url"),
             "retrieved_at_utc": summary.get("retrieved_at_utc"),

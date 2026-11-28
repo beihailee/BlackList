@@ -33,6 +33,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 REPORT = ROOT / "data/observations/expansion/refresh_report.json"
 GRAPH_EXCLUDE_SEEDS = "0x28c6c06298d514db089934071355e5743bf21d60"
+STAMP_KEYS = {"generated_at_utc", "refreshed_at_utc", "data_as_of_utc", "data_as_of_by_chain"}
 
 NETWORK_STEPS = (
     ("ofac_outflows / high_impact_outflows", "需要 Ethereum RPC（逐地址余额/日志）"),
@@ -57,6 +58,31 @@ class Step:
 
 def sha256(path: Path) -> str | None:
     return hashlib.sha256(path.read_bytes()).hexdigest() if path.is_file() else None
+
+
+def normalized_json(path: Path) -> str | None:
+    """JSON content without the provenance stamps, for data-vs-timestamp diffs."""
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    def strip(value):
+        if isinstance(value, dict):
+            return {key: strip(item) for key, item in value.items() if key not in STAMP_KEYS}
+        if isinstance(value, list):
+            return [strip(item) for item in value]
+        return value
+    return json.dumps(strip(data), sort_keys=True, ensure_ascii=False)
+
+
+def output_stamps(path: Path) -> dict:
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(data, dict):
+        return {}
+    return {key: data.get(key) for key in ("generated_at_utc", "refreshed_at_utc", "data_as_of_utc") if data.get(key)}
 
 
 def existing_execution_id(path: str) -> str:
@@ -173,11 +199,14 @@ def select_steps(steps: list[Step], only: str, skip: str) -> list[Step]:
 
 
 def run_step(step: Step, dry_run: bool, timeout: int) -> dict:
-    before = sha256(ROOT / step.produces) if step.produces else None
+    output = ROOT / step.produces if step.produces else None
+    before = sha256(output) if output else None
+    before_norm = normalized_json(output) if output and output.suffix == ".json" else None
     record = {
         "name": step.name, "title": step.title, "command": " ".join(step.command),
         "status": "pending", "reason": "", "seconds": 0.0,
         "sha256_before": before, "sha256_after": None, "changed": None,
+        "data_changed": None, "stamps": {},
         "tail": "",
     }
     missing = missing_inputs(step)
@@ -197,9 +226,16 @@ def run_step(step: Step, dry_run: bool, timeout: int) -> dict:
         record.update(status="failed", reason=f"超时（>{timeout}s）", seconds=time.time() - started)
         return record
     record["seconds"] = round(time.time() - started, 2)
-    after = sha256(ROOT / step.produces) if step.produces else None
+    after = sha256(output) if output else None
     record["sha256_after"] = after
     record["changed"] = (before != after) if before and after else None
+    if output and output.suffix == ".json":
+        after_norm = normalized_json(output)
+        if before_norm is not None and after_norm is not None:
+            record["data_changed"] = before_norm != after_norm
+        record["stamps"] = output_stamps(output)
+    elif record["changed"] is not None:
+        record["data_changed"] = record["changed"]
     output = (completed.stdout or "") + (completed.stderr or "")
     record["tail"] = "\n".join(output.strip().splitlines()[-3:])
     if completed.returncode != 0:
@@ -238,7 +274,12 @@ def main(argv: list[str] | None = None) -> int:
         elif result["status"] == "failed":
             detail = result["reason"]
         else:
-            detail = f"{result['seconds']}s" + ("，输出有变化" if result["changed"] else "，结果未变")
+            if not result["changed"]:
+                detail = f"{result['seconds']}s，结果未变"
+            elif result["data_changed"] is False:
+                detail = f"{result['seconds']}s，仅时间戳变化"
+            else:
+                detail = f"{result['seconds']}s，数据有变化"
         print(f"  {marker} {step.name:12s} {step.title[:34]:34s} {detail}")
         if result["status"] == "failed":
             failed += 1

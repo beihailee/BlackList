@@ -104,3 +104,14 @@ python3 scripts/expansion_overview.py --summary
 ```
 
 测试覆盖：月度序列补零、截止余额合计与逐地址行一致性、标签同日不匹配、缺失文件降级、摘要不一致告警、导入器对 Dune 摘要的强制校验。
+
+## 分析层时间戳约定（2026-11-28）
+
+每个分析块带三个时间字段，含义不同：
+
+- `generated_at_utc`：该分析**首次生成**的时间（报告口径的溯源），刷新不覆盖；
+- `refreshed_at_utc`：最近一次**重算**时间（`refresh_analysis.py` 写入）；
+- `data_as_of_utc`：输入数据**实际覆盖到**的最后事件时间（如制裁匹配 2026-09-30、图聚类 2026-10-29）。
+
+看板在这四块（制裁匹配、TronScan 覆盖、转账图聚类、窗口敏感性）的脚注里显示「数据截至 … · 重算于 …」；
+`sanctions_multi_list` 另带 `data_as_of_by_chain`（Ethereum 11-13 / Base、Arbitrum、TRON 09-30）。

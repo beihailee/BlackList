@@ -20,7 +20,8 @@ import csv
 from decimal import Decimal
 from pathlib import Path
 
-from recon.observation import ROOT, utc_now, write_json
+from recon.observation import ROOT, write_json
+from recon.provenance import max_time_in_csv, stamps
 
 SCHEMA_VERSION = "outflow_window_sensitivity.v1"
 WINDOWS = ("6h", "12h", "1d", "3d", "7d", "30d")
@@ -101,7 +102,7 @@ def main() -> None:
         cohorts[cohort] = block
     report = {
         "schema_version": SCHEMA_VERSION,
-        "generated_at_utc": utc_now(),
+        **stamps(args.output, max_time_in_csv(args.csv, ["freeze_time"])),
         "decimals": DECIMALS,
         "windows": list(WINDOWS),
         "cohorts": cohorts,

@@ -296,7 +296,13 @@ export type WalletGraphCluster = {
   member_addresses: string[]
 }
 
-export type WalletGraph = {
+export type AnalysisProvenance = {
+  data_as_of_utc?: string | null
+  data_as_of_by_chain?: Record<string, string> | null
+  refreshed_at_utc?: string | null
+}
+
+export type WalletGraph = AnalysisProvenance & {
   schema_version: string
   generated_at_utc: string
   decimals: number
@@ -338,7 +344,7 @@ export type OutflowSensitivityCohort = {
   }
 }
 
-export type OutflowSensitivity = {
+export type OutflowSensitivity = AnalysisProvenance & {
   schema_version: string
   generated_at_utc: string
   decimals: number
@@ -407,7 +413,7 @@ export type SanctionsChain = {
   by_list: Record<string, number>
 }
 
-export type SanctionsMultiList = {
+export type SanctionsMultiList = AnalysisProvenance & {
   schema_version: string
   generated_at_utc: string
   source: {
@@ -427,7 +433,7 @@ export type SanctionsMultiList = {
   file: { path: string; sha256: string | null }
 }
 
-export type TrackerCoverage = {
+export type TrackerCoverage = AnalysisProvenance & {
   schema_version: string
   generated_at_utc: string
   window: { start_utc: string; end_exclusive_utc: string }

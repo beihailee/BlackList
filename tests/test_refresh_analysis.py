@@ -52,6 +52,34 @@ class RefreshAnalysisTest(unittest.TestCase):
         self.assertEqual(record["status"], "would_run")
         self.assertIsNone(record["sha256_after"])
 
+    def test_normalized_json_ignores_provenance_stamps(self):
+        with tempfile.TemporaryDirectory() as td:
+            path = Path(td) / "out.json"
+            base = {"schema": "x", "value": 1, "generated_at_utc": "2026-01-01T00:00:00+00:00",
+                    "nested": {"data_as_of_utc": "2026-01-01T00:00:00+00:00", "n": 2}}
+            path.write_text(json.dumps(base), encoding="utf-8")
+            first = refresh_analysis.normalized_json(path)
+            base["generated_at_utc"] = "2026-02-02T00:00:00+00:00"
+            base["nested"]["data_as_of_utc"] = "2026-02-02T00:00:00+00:00"
+            base["refreshed_at_utc"] = "2026-02-02T00:00:00+00:00"
+            path.write_text(json.dumps(base), encoding="utf-8")
+            self.assertEqual(refresh_analysis.normalized_json(path), first)
+            base["value"] = 2
+            path.write_text(json.dumps(base), encoding="utf-8")
+            self.assertNotEqual(refresh_analysis.normalized_json(path), first)
+
+    def test_output_stamps_reads_three_fields(self):
+        with tempfile.TemporaryDirectory() as td:
+            path = Path(td) / "out.json"
+            path.write_text(json.dumps({
+                "generated_at_utc": "2026-01-01T00:00:00+00:00",
+                "refreshed_at_utc": "2026-02-02T00:00:00+00:00",
+                "data_as_of_utc": "2025-12-01T00:00:00+00:00",
+            }), encoding="utf-8")
+            stamps = refresh_analysis.output_stamps(path)
+        self.assertEqual(stamps["generated_at_utc"], "2026-01-01T00:00:00+00:00")
+        self.assertEqual(stamps["data_as_of_utc"], "2025-12-01T00:00:00+00:00")
+
     def test_existing_execution_id_is_reused(self):
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)

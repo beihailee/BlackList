@@ -31,7 +31,8 @@ import hashlib
 import json
 from pathlib import Path
 
-from recon.observation import ROOT, json_file, utc_now, write_csv, write_json
+from recon.observation import ROOT, json_file, write_csv, write_json
+from recon.provenance import stamps
 
 SCHEMA_VERSION = "tracker_coverage.v1"
 EVIDENCE_FIELDS = ("side transaction_hash time_utc address token amount_raw").split()
@@ -168,7 +169,7 @@ def main() -> None:
     coverage, evidence = compare(ours, tracker, start_ms, end_ms)
     report = {
         "schema_version": SCHEMA_VERSION,
-        "generated_at_utc": utc_now(),
+        **stamps(args.output, iso((end_ms - 1) / 1000)),
         "window": {"start_utc": iso(start_ms / 1000), "end_exclusive_utc": iso(end_ms / 1000)},
         "tracker": {"source": "tronscan_blacklist", "path": str(tracker_path.relative_to(ROOT)),
                     "sha256": sha256(tracker_path), **tracker_meta,
