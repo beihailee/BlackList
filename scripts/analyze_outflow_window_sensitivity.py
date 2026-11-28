@@ -20,8 +20,7 @@ import csv
 from decimal import Decimal
 from pathlib import Path
 
-from recon.observation import ROOT, write_json
-from recon.provenance import max_time_in_csv, stamps
+from recon.observation import ROOT, max_time_in_csv, stamps, write_json
 
 SCHEMA_VERSION = "outflow_window_sensitivity.v1"
 WINDOWS = ("6h", "12h", "1d", "3d", "7d", "30d")

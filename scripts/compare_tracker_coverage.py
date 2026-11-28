@@ -31,8 +31,7 @@ import hashlib
 import json
 from pathlib import Path
 
-from recon.observation import ROOT, json_file, write_csv, write_json
-from recon.provenance import stamps
+from recon.observation import ROOT, json_file, stamps, write_csv, write_json
 
 SCHEMA_VERSION = "tracker_coverage.v1"
 EVIDENCE_FIELDS = ("side transaction_hash time_utc address token amount_raw").split()

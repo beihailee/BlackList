@@ -29,8 +29,7 @@ from collections import Counter, defaultdict
 from decimal import Decimal
 from pathlib import Path
 
-from recon.observation import ROOT, write_csv, write_json
-from recon.provenance import iso, stamps
+from recon.observation import ROOT, iso_time, stamps, write_csv, write_json
 
 SCHEMA_VERSION = "wallet_graph.v1"
 ADDRESS_RE = re.compile(r"0x[0-9a-fA-F]{40}")
@@ -217,7 +216,7 @@ def main() -> None:
     labels = load_labels(args.labels)
     entities = load_entities(args.sanctions)
     clusters, totals = build_clusters(seeds, edges, labels, entities)
-    data_as_of = iso(max((seed["freeze_time_utc"] for seed in seeds.values() if seed["freeze_time_utc"]), default=None))
+    data_as_of = iso_time(max((seed["freeze_time_utc"] for seed in seeds.values() if seed["freeze_time_utc"]), default=None))
     report = {
         "schema_version": SCHEMA_VERSION,
         **stamps(args.output, data_as_of),

@@ -24,8 +24,7 @@ import hashlib
 import json
 from pathlib import Path
 
-from recon.observation import ROOT, json_file, write_csv, write_json
-from recon.provenance import max_time_in_csv, min_time, stamps
+from recon.observation import ROOT, json_file, max_time_in_csv, min_time, stamps, write_csv, write_json
 
 SCHEMA_VERSION = "sanctions_multi_list.v1"
 ALPHABET = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
