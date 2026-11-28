@@ -14,10 +14,10 @@ python3 scripts/monitor_ethereum.py
 python3 scripts/monitor_ethereum.py --interval 120 --duration-hours 72
 ```
 
-- 默认从 **26,404,631** 开始，使用 Tenderly 和 MEV Blocker 两个公开端点。可用环境变量 `ETH_MONITOR_RPC` 和 `ETH_MONITOR_REFERENCE_RPC` 更换端点。端点应来自不同供应商。端点的底层节点拓扑未纳入核验。
+- 默认从 **26,404,631** 开始，使用 Tenderly 和 MEV Blocker 两个公开端点。可用环境变量 `ETH_MONITOR_RPC` 和 `ETH_MONITOR_REFERENCE_RPC` 更换端点（两者必须是不同供应商）；`ETH_MONITOR_CHUNK` 控制 `eth_getLogs` 区间，默认 2000。端点应来自不同供应商，端点的底层节点拓扑未纳入核验。
 - 每轮获取两个端点都达到最终性的高度，对照每段末块哈希，以及交易哈希、日志序号、合约、topic 和原始 data。一致后写入事件并原子推进断点，有差异则保存双方数据，重试同一段。相同输出目录会继续既有断点。
 - `events.csv` 提供最终性验证后的事件。第一轮归为补扫，后续轮询归为增量。延迟从区块时间算到**首次双源核对成功**，仅统计增量数据，包含最终性等待时间。两来源均为空的已核对区间仍计入 `checks.csv`。运行状态、积累的差异和延迟中位数见 `summary.json`。
-- 默认块段 10,000。换到受限端点时可调低 `--chunk`。提供商未返回完整范围或报错时，保持断点并报告错误。Mac 上如果 Python 没有配置可信 CA，可使用已有证书的 Python 环境。
+- 默认块段 2,000（`ETH_MONITOR_CHUNK` 或 `--chunk` 可调）。免费公共端点的 `eth_getLogs` 区间上限差异很大（实测：Tenderly 2000+、publicnode 近期 2000 但更早区块要求归档 token、drpc 仅 100），所以要两端都覆盖的最小值——用 drpc 作参照时设 `ETH_MONITOR_CHUNK=100`。提供商未返回完整范围或报错时，保持断点并报告错误。Mac 上如果 Python 没有配置可信 CA，可使用已有证书的 Python 环境。
 - 只运行一个定时进程来更新同一套导出目录。停机后再次运行同一命令即可补齐停机期间数据。定时运行需要机器保持开启并可访问外网。
 
 [Python 所使用的 Ethereum JSON-RPC 方法](https://ethereum.org/developers/docs/apis/json-rpc/)

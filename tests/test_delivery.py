@@ -9,6 +9,7 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from build_study import build, match_wallets
 from dashboard import overview
+import monitor_ethereum
 import monitor_tron
 
 
@@ -38,7 +39,7 @@ class LiveTronTest(unittest.TestCase):
             api = FakeTron(109)
             available = []
 
-            def retrieve(_, start, end, height):
+            def retrieve(_, start, end, height, **_kwargs):
                 self.assertEqual(height, 7)
                 return {(item["transaction_hash"], item["log_index"]): item for item in available
                         if start <= item["timestamp_ms"] < end}
@@ -71,6 +72,20 @@ class LiveTronTest(unittest.TestCase):
                     self.assertEqual(db.execute("SELECT COUNT(*) FROM observed").fetchone()[0], 2)
                     summary = monitor_tron.export(db, Path(temp), api, None, None, "2026-11-21T08:00:00Z")
                     self.assertEqual(summary["incremental_confirmation_count"], 0)
+
+    def test_implicit_default_start_resumes_existing_checkpoint(self):
+        with sqlite3.connect(":memory:") as db:
+            monitor_tron.initialize(db, 100)
+            self.assertEqual(monitor_tron.initialize(db, 200, strict=False), 100)
+            with self.assertRaisesRegex(ValueError, "different initial timestamp"):
+                monitor_tron.initialize(db, 200, strict=True)
+
+    def test_ethereum_default_start_resumes_existing_checkpoint(self):
+        with sqlite3.connect(":memory:") as db:
+            self.assertEqual(monitor_ethereum.initialize(db, 10), 10)
+            self.assertEqual(monitor_ethereum.initialize(db, 20, strict=False), 10)
+            with self.assertRaisesRegex(ValueError, "different initial block"):
+                monitor_ethereum.initialize(db, 20, strict=True)
 
     def test_overlap_index_regression_keeps_last_verified_checkpoint(self):
         api = FakeTron(109)

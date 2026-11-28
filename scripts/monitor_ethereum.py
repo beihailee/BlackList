@@ -10,6 +10,7 @@ from pathlib import Path
 import sqlite3
 from statistics import median
 import sys
+from time import sleep
 from time import monotonic, sleep
 
 from recon.observation import Http, ROOT, address, json_file, number, utc_now, write_csv, write_json
@@ -89,6 +90,29 @@ def compare(primary, reference):
         "reference_only": [reference[key] for key in sorted(reference.keys() - primary.keys())],
         "conflicting": [{"primary": primary[key], "reference": reference[key]} for key in sorted(conflicting)],
     }
+
+
+def default_chunk():
+    """eth_getLogs range: public reference providers often cap at 100-2000 blocks."""
+    try:
+        value = int(os.getenv("ETH_MONITOR_CHUNK", "2000"))
+    except ValueError:
+        return 2000
+    return value if value > 0 else 2000
+
+
+def initialize(db, start, strict=True):
+    """Prepare the checkpoint table and return the stored start block."""
+    db.executescript(SCHEMA)
+    with db:
+        db.execute("INSERT OR IGNORE INTO settings VALUES (1,?,?)", (start, start))
+        stored = db.execute("SELECT start FROM settings").fetchone()[0]
+        if stored != start:
+            if strict:
+                raise ValueError("use a different output directory for a different initial block")
+            print(f"Ethereum: resume existing checkpoint (stored start={stored}, default={start})",
+                  file=sys.stderr, flush=True)
+        return stored
 
 
 def scan(db, primary, reference, args, contracts, live):
@@ -200,13 +224,17 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--from-block", type=int, default=None)
     parser.add_argument("--to-block", type=int)
-    parser.add_argument("--chunk", type=int, default=10000)
+    parser.add_argument("--chunk", type=int, default=None,
+                        help="默认读 ETH_MONITOR_CHUNK，未设置时 2000")
     parser.add_argument("--interval", type=int, default=0, help="Seconds between polls; 0 runs once")
     parser.add_argument("--output", type=Path, default=ROOT / "data/observations/ethereum")
     parser.add_argument("--duration-hours", type=float, help="Stop polling after this many hours")
     args = parser.parse_args()
+    explicit_from = args.from_block is not None
     if args.from_block is None:
         args.from_block = default_start_block()
+    if args.chunk is None:
+        args.chunk = default_chunk()
     if min(args.from_block, args.chunk) < 1 or args.interval < 0 or (args.to_block is not None and args.to_block < args.from_block):
         parser.error("invalid range, chunk, or interval")
     if args.duration_hours is not None and not (0 < args.duration_hours < float("inf") and args.interval):
@@ -220,11 +248,10 @@ def main():
                  for token, cfg in tokens.items()}
     args.output.mkdir(parents=True, exist_ok=True)
     with sqlite3.connect(args.output / "monitor.sqlite", timeout=30) as db:
-        db.executescript(SCHEMA)
-        with db:
-            db.execute("INSERT OR IGNORE INTO settings VALUES (1,?,?)", (args.from_block, args.from_block))
-        if db.execute("SELECT start FROM settings").fetchone()[0] != args.from_block:
-            parser.error("use a different output directory for a different initial block")
+        try:
+            args.from_block = initialize(db, args.from_block, strict=explicit_from)
+        except ValueError as exc:
+            parser.error(str(exc))
         live = False
         last_success = db.execute("SELECT MAX(checked_at) FROM checks WHERE status='match'").fetchone()[0]
         deadline = monotonic() + args.duration_hours * 3600 if args.duration_hours else float("inf")

@@ -69,12 +69,37 @@ FIELDS = ("chain token event_type transaction_hash log_index block_number timest
           "address contract first_observed_at observation_mode observed_balance_raw").split()
 
 
-def initialize(db, start):
+def initialize(db, start, strict=True):
+    """Prepare the checkpoint table and return the stored start.
+
+    ``strict`` is used when the caller passed an explicit start: a mismatch then
+    means the directory was created for another observation window and must be
+    rejected. When the start comes from the default (``strict=False``), an
+    existing checkpoint is resumed instead of failing - the rolling archive may
+    have advanced past the original start, which used to make ``--live`` crash.
+    """
     db.executescript(SCHEMA)
     with db:
         db.execute("INSERT OR IGNORE INTO cursor VALUES (1,?,?)", (start, start))
-        if db.execute("SELECT start_ms FROM cursor").fetchone()[0] != start:
-            raise ValueError("Use another output directory for a different initial timestamp")
+        stored = db.execute("SELECT start_ms FROM cursor").fetchone()[0]
+        if stored != start:
+            if strict:
+                raise ValueError("Use another output directory for a different initial timestamp")
+            print(f"TRON: resume existing checkpoint (stored start_ms={stored}, default={start})",
+                  file=sys.stderr, flush=True)
+        return stored
+
+
+def with_rate_limit_retry(call, attempts=4, delay=20):
+    """TronGrid's events endpoint keeps returning 429 for tens of seconds after a burst."""
+    for attempt in range(attempts):
+        try:
+            return call()
+        except RuntimeError as exc:
+            if "HTTP 429" not in str(exc) or attempt == attempts - 1:
+                raise
+            print(f"TRON: rate limited, retrying in {delay}s", file=sys.stderr, flush=True)
+            sleep(delay)
 
 
 def scan(db, api, *, lag_ms, overlap_ms, window_ms, incremental):
@@ -92,7 +117,7 @@ def scan(db, api, *, lag_ms, overlap_ms, window_ms, incremental):
     first = max(start, cursor - overlap_ms)
     while first < settled_end:
         end = min(first + window_ms, settled_end)
-        rows = events_for_window(api, first, end, height)
+        rows = with_rate_limit_retry(lambda: events_for_window(api, first, end, height, pace=2.5))
         saved = {
             (tx, log): json.loads(row)
             for tx, log, row in db.execute(
@@ -157,6 +182,7 @@ def main():
     parser.add_argument("--window-hours", type=int, default=24)
     parser.add_argument("--output", type=Path, default=ROOT / "data/observations/tron-live")
     args = parser.parse_args()
+    explicit_start = args.start is not None
     if args.start is None:
         args.start = default_start_utc()
     if args.interval < 0 or args.lag_seconds < 0 or args.overlap_seconds < 0 or args.window_hours < 1:
@@ -166,7 +192,7 @@ def main():
                {"TRON-PRO-API-KEY": key} if key else None)
     args.output.mkdir(parents=True, exist_ok=True)
     with closing(sqlite3.connect(args.output / "monitor.sqlite", timeout=30)) as db:
-        initialize(db, millis(args.start))
+        initialize(db, millis(args.start), strict=explicit_start)
         head = None
         last_success = db.execute("SELECT MAX(checked_at) FROM windows").fetchone()[0]
         incremental = False

@@ -11,6 +11,7 @@ from pathlib import Path
 import re
 import sqlite3
 import sys
+from time import sleep
 from urllib.parse import urlencode
 
 from recon.observation import Http, ROOT, address, number, write_csv, write_json
@@ -53,7 +54,7 @@ def millis(text):
     return int(parsed.timestamp() * 1000)
 
 
-def events_for_window(api, first, end, cutoff):
+def events_for_window(api, first, end, cutoff, pace: float = 0.0):
     rows = {}
     for name, event in EVENTS.items():
         params = dict(event_name=name, only_confirmed="true", limit=200,
@@ -89,6 +90,10 @@ def events_for_window(api, first, end, cutoff):
                 raise ValueError("TronGrid returned a non-progressing pagination cursor")
             cursors.add(cursor)
             params["fingerprint"] = cursor
+            if pace:
+                sleep(pace)
+        if pace:
+            sleep(pace)
     return rows
 
 
