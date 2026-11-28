@@ -43,6 +43,7 @@ MSBD5017 Topic 8 研究 Ethereum 和 TRON 上可观测的稳定币黑名单事�
 | 刷新离线分析层（归档合并 → 聚类/制裁/tracker/图聚类/敏感性 → overview） | `python3 scripts/refresh_analysis.py`（先看计划可加 `--dry-run`；联网步骤会自动跳过并列出） |
 | 扩展层（Base/Arbitrum、标签、流出、截止余额） | `python3 scripts/import_dune_exchange_outflows.py …` · `python3 scripts/expansion_overview.py --write --summary` |
 | TRON 同窗重取复核（需 `TRONGRID_API_KEY`） | `python3 scripts/backfill_tron_usdt.py --start 2024-01-01T00:00:00Z --end 2026-10-01T00:00:00Z --output data/observations/tron-aligned` |
+| 数据源、采集链路与实时/离线边界 | [docs/data-sources-and-pipeline.md](docs/data-sources-and-pipeline.md) |
 | 阅读报告 | [英文报告](docs/final-report.html) · [本机交付与答辩](docs/delivery.md) · [项目复检](docs/delivery-review.md) |
 
 固定快照包含 Ethereum 5,970 条及 TRON 10,251 条日志。Binance 披露的一个 Ethereum 钱包匹配到两条冻结日志。解压课程交付包即可从本地快照运行，Python 3.10+ 即可启动。首次增量采集会在自己的本机目录中生成断点。单独从 Git 克隆时，请同时取得交付包中的固定 `data/observations/` 文件。
