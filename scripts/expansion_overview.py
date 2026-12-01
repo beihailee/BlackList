@@ -61,6 +61,10 @@ SEC = {
     "wallet_graph": Path("data/observations/expansion/wallet_graph.json"),
     "exchange_entities": Path("data/observations/expansion/exchange_outflow_entities.csv"),
     "exchange_entities_meta": Path("data/observations/expansion/exchange_outflow_entities.meta.json"),
+    "post_unfreeze": Path("data/observations/expansion/post_unfreeze_outflows.csv"),
+    "post_unfreeze_meta": Path("data/observations/expansion/post_unfreeze_outflows.meta.json"),
+    "l2_prefreeze": Path("data/observations/expansion/l2_prefreeze_outflows.csv"),
+    "l2_prefreeze_meta": Path("data/observations/expansion/l2_prefreeze_outflows.meta.json"),
     "aligned_events": Path("data/observations/aligned-study/events.csv"),
     "eth_block_times": Path("data/observations/expansion/ethereum_log_times.json"),
     "ethereum_logs": Path("data/observations/ethereum-study/ethereum-logs.json"),
@@ -663,6 +667,124 @@ def exchange_entities_block(root: Path) -> dict | None:
     }
 
 
+def _median(values: list[float]) -> float | None:
+    if not values:
+        return None
+    ordered = sorted(values)
+    mid = len(ordered) // 2
+    return round(ordered[mid] if len(ordered) % 2 else (ordered[mid - 1] + ordered[mid]) / 2, 2)
+
+
+def post_unfreeze_block(root: Path) -> dict | None:
+    """解冻之后资金去哪了（Ethereum，解冻后 30 天 vs 解冻前 30 天）。"""
+    path = root / SEC["post_unfreeze"]
+    rows = _rows(path)
+    if not rows:
+        return None
+    meta = _json(root / SEC["post_unfreeze_meta"]) or {}
+    cohorts: dict[str, dict] = {}
+    for row in rows:
+        bucket = cohorts.setdefault(row["cohort"], {
+            "events_with_activity": 0, "with_outflow_after": 0,
+            "gross_after_raw": 0, "gross_before_raw": 0,
+            "labeled_after_raw": 0, "labeled_before_raw": 0,
+            "deposit_after_raw": 0, "hot_after_raw": 0, "tx_after": 0, "delays_hours": [],
+        })
+        after = int(row["gross_after_raw"] or 0)
+        bucket["events_with_activity"] += 1
+        bucket["with_outflow_after"] += 1 if after > 0 else 0
+        bucket["gross_after_raw"] += after
+        bucket["gross_before_raw"] += int(row["gross_before_raw"] or 0)
+        bucket["labeled_after_raw"] += int(row["labeled_after_raw"] or 0)
+        bucket["labeled_before_raw"] += int(row["labeled_before_raw"] or 0)
+        bucket["deposit_after_raw"] += int(row["deposit_after_raw"] or 0)
+        bucket["hot_after_raw"] += int(row["hot_after_raw"] or 0)
+        bucket["tx_after"] += int(row["tx_after"] or 0)
+        first = (row["first_outflow_time"] or "").strip()
+        if first and first != "<nil>":
+            start = datetime.fromisoformat(row["unfreeze_time"].replace(" ", "T") + "+00:00")
+            end = datetime.fromisoformat(first.replace(" UTC", "+00:00").replace(" ", "T"))
+            bucket["delays_hours"].append((end - start).total_seconds() / 3600)
+    out: dict[str, dict] = {}
+    for cohort, bucket in cohorts.items():
+        gross_after = bucket["gross_after_raw"]
+        gross_before = bucket["gross_before_raw"]
+        labeled_after = bucket["labeled_after_raw"]
+        out[cohort] = {
+            "events_with_activity": bucket["events_with_activity"],
+            "with_outflow_after": bucket["with_outflow_after"],
+            "gross_after_token": token_str(gross_after),
+            "gross_before_token": token_str(gross_before),
+            "labeled_after_token": token_str(labeled_after),
+            "labeled_before_token": token_str(bucket["labeled_before_raw"]),
+            "labeled_share_after": round(labeled_after / gross_after, 6) if gross_after else None,
+            "labeled_share_before": round(bucket["labeled_before_raw"] / gross_before, 6) if gross_before else None,
+            "deposit_share_of_labeled": round(bucket["deposit_after_raw"] / labeled_after, 6) if labeled_after else None,
+            "hot_share_of_labeled": round(bucket["hot_after_raw"] / labeled_after, 6) if labeled_after else None,
+            "tx_after": bucket["tx_after"],
+            "median_first_outflow_hours": _median(bucket["delays_hours"]),
+        }
+    return {
+        "schema_version": "expansion_post_unfreeze.v1",
+        "generated_at_utc": meta.get("saved_at_utc"),
+        "window": "解冻后 30 天 vs 解冻前 30 天（Ethereum USDT/USDC）",
+        "cohorts": out,
+        "source": {"csv": str(SEC["post_unfreeze"]), "sha256": sha256(path),
+                   "query": "docs/dune-sql/post_unfreeze_outflows.sql",
+                   "sql_sha256": meta.get("sql_sha256"), "execution_id": meta.get("execution_id")},
+    }
+
+
+def l2_prefreeze_block(root: Path) -> dict | None:
+    """Base / Arbitrum 冻结前 30 天转出：L2 标签第一次参与分析。"""
+    path = root / SEC["l2_prefreeze"]
+    rows = _rows(path)
+    if not rows:
+        return None
+    meta = _json(root / SEC["l2_prefreeze_meta"]) or {}
+    chains: dict[str, dict] = {}
+    for row in rows:
+        chain = row["chain"]
+        bucket = chains.setdefault(chain, {"addresses_with_outflow": 0, "gross_30d_raw": 0,
+                                           "labeled_30d_raw": 0, "entities": defaultdict(lambda: {"raw": 0, "tx": 0})})
+        if (row.get("row_kind") or "") == "total":
+            bucket["addresses_with_outflow"] += 1
+            bucket["gross_30d_raw"] += int(row["gross_30d_raw"] or 0)
+            continue
+        amount = int(row["labeled_30d_raw"] or 0)
+        bucket["labeled_30d_raw"] += amount
+        entity = bucket["entities"][(row["cex_name"], row["label_type"])]
+        entity["raw"] += amount
+        entity["tx"] += int(row["tx"] or 0)
+    freezing = {}
+    for chain in CHAINS:
+        rows_events = _rows(root / _paths(chain)["events"])
+        freezing[chain] = sum(1 for row in rows_events if row.get("event_type") == "freezing")
+    out: dict[str, dict] = {}
+    for chain, bucket in chains.items():
+        out[chain] = {
+            "freezing_events": freezing.get(chain, 0),
+            "addresses_with_outflow_30d": bucket["addresses_with_outflow"],
+            "gross_30d_token": token_str(bucket["gross_30d_raw"]),
+            "labeled_30d_token": token_str(bucket["labeled_30d_raw"]),
+            "labeled_share_30d": round(bucket["labeled_30d_raw"] / bucket["gross_30d_raw"], 6)
+            if bucket["gross_30d_raw"] else None,
+            "entities": [
+                {"entity": name, "label_type": kind, "amount_token": token_str(value["raw"]), "tx": value["tx"]}
+                for (name, kind), value in sorted(bucket["entities"].items(), key=lambda kv: -kv[1]["raw"])
+            ],
+        }
+    return {
+        "schema_version": "expansion_l2_prefreeze.v1",
+        "generated_at_utc": meta.get("saved_at_utc"),
+        "window": "冻结前 30 天直接转出（USDC）",
+        "chains": out,
+        "source": {"csv": str(SEC["l2_prefreeze"]), "sha256": sha256(path),
+                   "query": "docs/dune-sql/l2_prefreeze_outflows.sql",
+                   "sql_sha256": meta.get("sql_sha256"), "execution_id": meta.get("execution_id")},
+    }
+
+
 def court_dockets_block(root: Path) -> dict | None:
     """Systematic RECAP docket enumeration plus address mining (C4)."""
     path = root / SEC["court_dockets"]
@@ -776,6 +898,8 @@ def build(root: Path | str = ROOT, *, use_cache: bool = True) -> dict:
     outflow_sensitivity = outflow_sensitivity_block(root)
     wallet_graph = wallet_graph_block(root)
     exchange_entities = exchange_entities_block(root)
+    post_unfreeze = post_unfreeze_block(root)
+    l2_prefreeze = l2_prefreeze_block(root)
     warnings = []
     for chain in CHAINS:
         block = chains[chain]
@@ -802,6 +926,12 @@ def build(root: Path | str = ROOT, *, use_cache: bool = True) -> dict:
     elif exchange_entities["reconcile"]["mismatched"]:
         warnings.append("outflows: 实体拆分口径与已发布的 30d 份额不一致："
                         + ", ".join(exchange_entities["reconcile"]["mismatched"]))
+    if post_unfreeze is None:
+        warnings.append("post_unfreeze: 未找到解冻后资金去向结果"
+                        "（docs/dune-sql/post_unfreeze_outflows.sql）")
+    if l2_prefreeze is None:
+        warnings.append("l2_prefreeze: 未找到 L2 冻结前转出结果"
+                        "（docs/dune-sql/l2_prefreeze_outflows.sql）")
     if outflow_sensitivity is None:
         warnings.append("outflows: 未找到窗口敏感性结果"
                         "（docs/dune-sql/outflow_window_sensitivity.sql + analyze_outflow_window_sensitivity.py）")
@@ -847,6 +977,8 @@ def build(root: Path | str = ROOT, *, use_cache: bool = True) -> dict:
         "outflow_sensitivity": outflow_sensitivity,
         "wallet_graph": wallet_graph,
         "exchange_entities": exchange_entities,
+        "post_unfreeze": post_unfreeze,
+        "l2_prefreeze": l2_prefreeze,
         "warnings": warnings,
         "sources": [
             {

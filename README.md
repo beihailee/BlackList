@@ -43,6 +43,7 @@ MSBD5017 Topic 8 研究 Ethereum 和 TRON 上可观测的稳定币黑名单事�
 | 刷新离线分析层（归档合并 → 聚类/制裁/tracker/图聚类/敏感性 → overview） | `python3 scripts/refresh_analysis.py`（先看计划可加 `--dry-run`；联网步骤会自动跳过并列出） |
 | 扩展层（Base/Arbitrum、标签、流出、截止余额） | `python3 scripts/import_dune_exchange_outflows.py …` · `python3 scripts/expansion_overview.py --write --summary` |
 | TRON 同窗重取复核（需 `TRONGRID_API_KEY`） | `python3 scripts/backfill_tron_usdt.py --start 2024-01-01T00:00:00Z --end 2026-10-01T00:00:00Z --output data/observations/tron-aligned` |
+| 解冻后资金去向 / L2 冻结前转出 | [docs/post-unfreeze-flows.md](docs/post-unfreeze-flows.md) |
 | 数据源、采集链路与实时/离线边界 | [docs/data-sources-and-pipeline.md](docs/data-sources-and-pipeline.md) |
 | 阅读报告 | [英文报告](docs/final-report.html) · [本机交付与答辩](docs/delivery.md) · [项目复检](docs/delivery-review.md) |
 

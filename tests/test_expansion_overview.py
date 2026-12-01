@@ -272,6 +272,34 @@ def fixture_root(temp: Path, *, with_ethereum: bool = False, declare_integrity: 
         writer.writeheader()
         writer.writerows(entity_rows)
 
+    pu_rows = [
+        {"cohort": "van_loon_2025", "address": ADDRESS_A, "token": "USDT",
+         "unfreeze_time": "2025-03-22 10:00:00", "tx_after": "3", "recipients_after": "2",
+         "gross_after_raw": "200000000", "gross_before_raw": "0", "labeled_after_raw": "200000000",
+         "labeled_before_raw": "0", "deposit_after_raw": "0", "hot_after_raw": "200000000",
+         "first_outflow_time": "2025-03-22 12:00:00.000 UTC"},
+        {"cohort": "other", "address": ADDRESS_B, "token": "USDC",
+         "unfreeze_time": "2024-11-20 15:51:47", "tx_after": "1", "recipients_after": "1",
+         "gross_after_raw": "0", "gross_before_raw": "100000000", "labeled_after_raw": "0",
+         "labeled_before_raw": "50000000", "deposit_after_raw": "0", "hot_after_raw": "0",
+         "first_outflow_time": ""},
+    ]
+    with (root / "data/observations/expansion/post_unfreeze_outflows.csv").open("w", encoding="utf-8", newline="") as stream:
+        writer = csv.DictWriter(stream, fieldnames=list(pu_rows[0]))
+        writer.writeheader()
+        writer.writerows(pu_rows)
+
+    l2_rows = [
+        {"row_kind": "total", "chain": "base", "address": ADDRESS_A, "cex_name": "<nil>", "label_type": "<nil>",
+         "tx": "<nil>", "distinct_counterparties": "<nil>", "labeled_30d_raw": "<nil>", "gross_30d_raw": "1000000000"},
+        {"row_kind": "entity", "chain": "base", "address": ADDRESS_A, "cex_name": "Coinbase", "label_type": "deposit",
+         "tx": "2", "distinct_counterparties": "1", "labeled_30d_raw": "400000000", "gross_30d_raw": "<nil>"},
+    ]
+    with (root / "data/observations/expansion/l2_prefreeze_outflows.csv").open("w", encoding="utf-8", newline="") as stream:
+        writer = csv.DictWriter(stream, fieldnames=list(l2_rows[0]))
+        writer.writeheader()
+        writer.writerows(l2_rows)
+
     write_json(root / "data/observations/expansion/wallet_graph.json", {
         "schema_version": "wallet_graph.v1",
         "generated_at_utc": "2026-11-27T13:08:00+00:00",
@@ -756,6 +784,27 @@ class CourtDocketsTest(unittest.TestCase):
             payload = build(root, use_cache=False)
         self.assertIsNone(payload["court_dockets"])
         self.assertTrue(any("courts: 未找到 CourtListener" in w for w in payload["warnings"]))
+
+
+class PostUnfreezeTest(unittest.TestCase):
+    def test_cohort_aggregation_and_l2_finding(self):
+        from expansion_overview import l2_prefreeze_block, post_unfreeze_block
+
+        with tempfile.TemporaryDirectory() as td:
+            root = fixture_root(Path(td))
+            post = post_unfreeze_block(root)
+            l2 = l2_prefreeze_block(root)
+        van_loon = post["cohorts"]["van_loon_2025"]
+        self.assertEqual(van_loon["events_with_activity"], 1)
+        self.assertEqual(van_loon["labeled_share_after"], 0.958717 if False else 1.0)
+        self.assertEqual(van_loon["hot_share_of_labeled"], 1.0)
+        self.assertEqual(van_loon["median_first_outflow_hours"], 2.0)
+        other = post["cohorts"]["other"]
+        self.assertEqual(other["with_outflow_after"], 0)
+        self.assertAlmostEqual(other["labeled_share_before"], 0.5)
+        self.assertEqual(l2["chains"]["base"]["addresses_with_outflow_30d"], 1)
+        self.assertAlmostEqual(l2["chains"]["base"]["labeled_share_30d"], 0.4)
+        self.assertEqual(l2["chains"]["base"]["entities"][0]["entity"], "Coinbase")
 
 
 class ExchangeEntitiesTest(unittest.TestCase):

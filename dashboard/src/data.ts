@@ -283,6 +283,46 @@ export type SecondSourceChain = {
   second_sha256: string | null
 }
 
+export type PostUnfreezeCohort = {
+  events_with_activity: number
+  with_outflow_after: number
+  gross_after_token: string
+  gross_before_token: string
+  labeled_after_token: string
+  labeled_before_token: string
+  labeled_share_after: number | null
+  labeled_share_before: number | null
+  deposit_share_of_labeled: number | null
+  hot_share_of_labeled: number | null
+  tx_after: number
+  median_first_outflow_hours: number | null
+}
+
+export type PostUnfreeze = {
+  schema_version: string
+  generated_at_utc: string | null
+  window: string
+  cohorts: Record<string, PostUnfreezeCohort>
+  source: { csv: string; sha256: string; query: string; sql_sha256: string | null; execution_id: string | null }
+}
+
+export type L2PreFreezeChain = {
+  freezing_events: number
+  addresses_with_outflow_30d: number
+  gross_30d_token: string
+  labeled_30d_token: string
+  labeled_share_30d: number | null
+  entities: { entity: string; label_type: string; amount_token: string; tx: number }[]
+}
+
+export type L2PreFreeze = {
+  schema_version: string
+  generated_at_utc: string | null
+  window: string
+  chains: Record<string, L2PreFreezeChain>
+  source: { csv: string; sha256: string; query: string; sql_sha256: string | null; execution_id: string | null }
+}
+
 export type ExchangeEntityRow = {
   entity: string
   label_type: string
@@ -558,6 +598,8 @@ export type Expansion = {
   outflow_sensitivity: OutflowSensitivity | null
   wallet_graph: WalletGraph | null
   exchange_entities: ExchangeEntities | null
+  post_unfreeze: PostUnfreeze | null
+  l2_prefreeze: L2PreFreeze | null
   warnings: string[]
   sources: { path: string; present: boolean; sha256: string | null }[]
 }

@@ -114,6 +114,8 @@ export function ExpansionView({ data, onSearchAddress }: { data: Overview; onSea
   const sensitivity = expansion.outflow_sensitivity
   const walletGraph = expansion.wallet_graph
   const exchangeEntities = expansion.exchange_entities
+  const postUnfreeze = expansion.post_unfreeze
+  const l2PreFreeze = expansion.l2_prefreeze
   const blocksecSnapshots = (expansion.tracker_cross_check ?? []).filter(
     (snapshot) => Object.keys(snapshot.by_event_type ?? {}).length > 0,
   )
@@ -774,6 +776,95 @@ export function ExpansionView({ data, onSearchAddress }: { data: Overview; onSea
               <br />
               {exchangeEntities.generated_at_utc && `生成 ${utc(exchangeEntities.generated_at_utc)} · `}
               执行 ID <span className="mono">{exchangeEntities.source.execution_id || "—"}</span>
+            </p>
+          </div>
+        </section>
+      )}
+
+      {postUnfreeze && (
+        <section className="panel">
+          <div className="panel-head">
+            <div>
+              <h2>解冻之后：资金去哪了（ETH 30 天窗）与 L2 冻结前转出</h2>
+              <p>
+                对 2024-01 之后的 Ethereum 解冻事件，比较解冻后 30 天与解冻前 30 天的直接转出；
+                单列 2025-03 Tornado 除名批次（Van Loon）。L2 部分检查 Base/Arbitrum 冻结地址在冻结前 30 天有没有转出。
+              </p>
+            </div>
+            <div className="view-actions">
+              <a className="btn-outline" href="/docs/post-unfreeze-flows.md" target="_blank" rel="noreferrer">
+                <FileText size={14} aria-hidden />口径与边界
+              </a>
+            </div>
+          </div>
+          <div className="panel-body">
+            <div className="table-wrap">
+              <table className="data-table compact">
+                <thead>
+                  <tr>
+                    <th>队列</th>
+                    <th className="num">有活动地址</th>
+                    <th className="num">解冻后流出</th>
+                    <th className="num">30d 流向交易所</th>
+                    <th className="num">解冻前 30d 份额</th>
+                    <th className="num">充值 / 热钱包</th>
+                    <th className="num">首次流出中位</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {Object.entries(postUnfreeze.cohorts).map(([cohort, row]) => (
+                    <tr key={cohort}>
+                      <td>{cohort === "van_loon_2025" ? "Van Loon 除名批次（2025-03）" : "其他解冻"}</td>
+                      <td className="num">{formatNumber(row.events_with_activity)} / {formatNumber(row.with_outflow_after)}</td>
+                      <td className="num">{tokenFmt(row.gross_after_token)}</td>
+                      <td className="num">{pctFmt(String(row.labeled_share_after ?? ""))}</td>
+                      <td className="num muted">{pctFmt(String(row.labeled_share_before ?? ""))}</td>
+                      <td className="num">
+                        {row.deposit_share_of_labeled == null ? "—" : `${(row.deposit_share_of_labeled * 100).toFixed(0)}% / ${(row.hot_share_of_labeled! * 100).toFixed(0)}%`}
+                      </td>
+                      <td className="num">{row.median_first_outflow_hours == null ? "—" : `${row.median_first_outflow_hours.toFixed(1)}h`}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {l2PreFreeze && (
+              <div className="table-wrap" style={{ marginTop: "0.8rem" }}>
+                <table className="data-table compact">
+                  <thead>
+                    <tr>
+                      <th>L2 链</th>
+                      <th className="num">冻结事件</th>
+                      <th className="num">冻结前 30d 有转出的地址</th>
+                      <th className="num">30d 转出</th>
+                      <th className="num">流向交易所</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {Object.entries(l2PreFreeze.chains).map(([chain, row]) => (
+                      <tr key={chain}>
+                        <td>{chain === "base" ? "Base" : "Arbitrum"}</td>
+                        <td className="num">{formatNumber(row.freezing_events)}</td>
+                        <td className="num">{formatNumber(row.addresses_with_outflow_30d)}</td>
+                        <td className="num">{tokenFmt(row.gross_30d_token)}</td>
+                        <td className="num">{pctFmt(String(row.labeled_share_30d ?? ""))}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+            <p className="footnote">
+              「有活动地址」= 解冻前后 30 天内有 USDT/USDC 转出的地址数（不是全部解冻事件）。
+              解冻前窗口受"地址当时是否真的可转账"影响（可能因币种不同/重复冻结而失真），因此主要看解冻后；
+              Van Loon 批次的解冻前窗口为 0 是结构性原因（当时处于黑名单）。
+              L2：{Object.values(l2PreFreeze?.chains ?? {}).reduce((sum, row) => sum + row.freezing_events, 0)} 个冻结事件中只有{" "}
+              {Object.values(l2PreFreeze?.chains ?? {}).reduce((sum, row) => sum + row.addresses_with_outflow_30d, 0)} 个地址在冻结前 30 天有过转出——
+              L2 冻结多发生在资金转出之前。
+              <br />
+              {postUnfreeze.generated_at_utc && `生成 ${utc(postUnfreeze.generated_at_utc)} · `}
+              执行 ID <span className="mono">{postUnfreeze.source.execution_id || "—"}</span> /{" "}
+              <span className="mono">{l2PreFreeze?.source.execution_id || "—"}</span>
             </p>
           </div>
         </section>
