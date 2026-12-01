@@ -19,6 +19,7 @@
 | `sanctions_multi_list` | OpenSanctions 聚合快照的地址级多名单匹配：每链命中数、OFAC 与非 OFAC 分解（TRON 574 条仅非 OFAC） |
 | `court_dockets` | CourtListener RECAP 系统枚举：30 宗案件、38 份文书、122 个地址，50 个命中冻结表（17 宗案件），含逐案文书与匹配数 |
 | `outflow_sensitivity` | 冻结前 6h/12h/1d/3d/7d/30d 窗口的标签交易所份额：OFAC 恒近零、集群 11.15%→47.03%、剔除热钱包 0.15%→15.62% |
+| `exchange_entities` | 冻结前 30 天定向流出按交易所实体 × 钱包类型拆分，含前 30 天对照与「与已发布 30d 份额核对」 |
 | `wallet_graph` | 共同对手方图聚类：20 个共享对手方、2 簇/18 种子、Lazarus 簇纯度 1.0，含每簇成员、对手方标签与剔除的热钱包种子 |
 | `sources` | 每个输入文件的路径、是否存在、实际 SHA-256 |
 | `warnings` | 缺失文件或摘要不一致的可读提示 |

@@ -59,6 +59,8 @@ SEC = {
     "court_dockets": Path("data/observations/expansion/court_dockets.json"),
     "outflow_sensitivity": Path("data/observations/expansion/outflow_window_sensitivity.json"),
     "wallet_graph": Path("data/observations/expansion/wallet_graph.json"),
+    "exchange_entities": Path("data/observations/expansion/exchange_outflow_entities.csv"),
+    "exchange_entities_meta": Path("data/observations/expansion/exchange_outflow_entities.meta.json"),
     "aligned_events": Path("data/observations/aligned-study/events.csv"),
     "eth_block_times": Path("data/observations/expansion/ethereum_log_times.json"),
     "ethereum_logs": Path("data/observations/ethereum-study/ethereum-logs.json"),
@@ -539,6 +541,128 @@ def outflow_sensitivity_block(root: Path) -> dict | None:
                              "sha256": sha256(path) if path.is_file() else None}}
 
 
+HOT_WALLET = "0x28c6c06298d514db089934071355e5743bf21d60"
+ENTITY_TOP_N = 8
+
+
+def exchange_entities_block(root: Path) -> dict | None:
+    """Per-exchange, hot-vs-deposit breakdown of pre-freeze outflows + prior-30d control.
+
+    The aggregate share ("17.16% went to labeled exchanges") hides two things: which
+    venue received the funds, and whether funds were sent to a deposit address (a
+    user action) or a hot wallet (often internal consolidation). The Dune query
+    behind this CSV also returns the 30 days *before* the pre-freeze window so the
+    same cohort can serve as its own control.
+    """
+    path = root / SEC["exchange_entities"]
+    rows = _rows(path)
+    if not rows:
+        return None
+    meta = _json(root / SEC["exchange_entities_meta"]) or {}
+    # 同一地址可能有两种币的冻结事件，gross 需要按 (cohort, subject, token) 取一次再求和
+    # 查询返回两类行：row_kind=entity（按实体/标签类型）与 row_kind=total（每个种子的总流出，
+    # 作为分母；没有标签的种子也有 total 行，否则份额会被高估）。
+    gross30: dict[tuple[str, str, str], int] = defaultdict(int)
+    gross_prior: dict[tuple[str, str, str], int] = defaultdict(int)
+    labeled: dict[tuple[str, str, str], dict] = defaultdict(
+        lambda: {"1d": 0, "7d": 0, "30d": 0, "prior": 0, "tx": 0, "subjects": set()})
+    for row in rows:
+        cohort = row["cohort"]
+        subject = (row["subject"] or "").lower()
+        token = row["token"]
+        if (row.get("row_kind") or "entity") == "total":
+            gross30[(cohort, subject, token)] += int(row["gross_30d_raw"] or 0)
+            gross_prior[(cohort, subject, token)] += int(row["gross_prior30d_raw"] or 0)
+            continue
+        bucket = labeled[(cohort, row["cex_name"] or "未标注", row["label_type"] or "unknown")]
+        bucket["1d"] += int(row["labeled_1d_raw"] or 0)
+        bucket["7d"] += int(row["labeled_7d_raw"] or 0)
+        bucket["30d"] += int(row["labeled_30d_raw"] or 0)
+        bucket["prior"] += int(row["labeled_prior30d_raw"] or 0)
+        bucket["tx"] += int(row["labeled_tx_count"] or 0)
+        bucket["subjects"].add(subject)
+
+    def cohort_totals(cohort: str, exclude_hot: bool) -> tuple[int, int]:
+        total30 = sum(value for (name, subject, _), value in gross30.items()
+                      if name == cohort and not (exclude_hot and subject == HOT_WALLET))
+        total_prior = sum(value for (name, subject, _), value in gross_prior.items()
+                          if name == cohort and not (exclude_hot and subject == HOT_WALLET))
+        return total30, total_prior
+
+    sensitivity = _json(root / SEC["outflow_sensitivity"]) or {}
+    published = {
+        cohort: (block.get("by_window", {}).get("30d") or {}).get("labeled_share")
+        for cohort, block in (sensitivity.get("cohorts") or {}).items()
+    }
+    cohorts: dict[str, dict] = {}
+    for cohort in sorted({row["cohort"] for row in rows}):
+        total30, total_prior = cohort_totals(cohort, False)
+        total30_ex, total_prior_ex = cohort_totals(cohort, True)
+        entities = []
+        for (name, cex, kind), bucket in labeled.items():
+            if name != cohort:
+                continue
+            excluded = bucket["subjects"] == {HOT_WALLET}
+            share = (bucket["30d"] / total30) if total30 else None
+            prior_share = (bucket["prior"] / total_prior) if total_prior else None
+            entities.append({
+                "entity": cex, "label_type": kind,
+                "labeled_30d_token": token_str(bucket["30d"]),
+                "labeled_prior30d_token": token_str(bucket["prior"]),
+                "share_30d": round(share, 6) if share is not None else None,
+                "share_prior30d": round(prior_share, 6) if prior_share is not None else None,
+                "tx": bucket["tx"], "subjects": len(bucket["subjects"]),
+                "only_hot_wallet_subject": excluded,
+            })
+        entities.sort(key=lambda item: -float(item["labeled_30d_token"]))
+        labeled30 = sum(float(item["labeled_30d_token"]) for item in entities)
+        labeled_prior = sum(float(item["labeled_prior30d_token"]) for item in entities)
+        labeled30_ex = sum(float(item["labeled_30d_token"]) for item in entities if not item["only_hot_wallet_subject"])
+        labeled_prior_ex = sum(float(item["labeled_prior30d_token"]) for item in entities
+                               if not item["only_hot_wallet_subject"])
+        kind_totals: dict[str, float] = defaultdict(float)
+        for item in entities:
+            kind_totals[item["label_type"]] += float(item["labeled_30d_token"])
+        computed = (labeled30 / float(token_str(total30))) if total30 else None
+        expected = published.get(cohort)
+        cohorts[cohort] = {
+            "gross_30d_token": token_str(total30),
+            "gross_prior30d_token": token_str(total_prior),
+            "labeled_30d_token": f"{labeled30:.6f}",
+            "labeled_prior30d_token": f"{labeled_prior:.6f}",
+            "labeled_share_30d": round(computed, 6) if computed is not None else None,
+            "labeled_share_prior30d": round((labeled_prior / float(token_str(total_prior))), 6) if total_prior else None,
+            "excluding_hot_wallet": {
+                "gross_30d_token": token_str(total30_ex), "gross_prior30d_token": token_str(total_prior_ex),
+                "labeled_30d_token": f"{labeled30_ex:.6f}",
+                "labeled_prior30d_token": f"{labeled_prior_ex:.6f}",
+                "labeled_share_30d": round(labeled30_ex / float(token_str(total30_ex)), 6) if total30_ex else None,
+                "labeled_share_prior30d": round(labeled_prior_ex / float(token_str(total_prior_ex)), 6) if total_prior_ex else None,
+            },
+            "by_label_type": {kind: f"{value:.6f}" for kind, value in sorted(kind_totals.items())},
+            "entities": entities,
+            "top_entities": entities[:ENTITY_TOP_N],
+            "reconcile": {
+                "computed_labeled_share_30d": round(computed, 6) if computed is not None else None,
+                "published_labeled_share_30d": float(expected) if expected is not None else None,
+                "match": (abs(computed - float(expected)) <= 0.005)
+                if computed is not None and expected is not None else None,
+            },
+        }
+    mismatched = [name for name, block in cohorts.items() if block["reconcile"]["match"] is False]
+    return {
+        "schema_version": "expansion_exchange_entities.v1",
+        "generated_at_utc": meta.get("saved_at_utc") or None,
+        "window": "冻结前 30 天 vs 再往前 30 天（第 31–60 天）",
+        "hot_wallet_excluded_from_control": HOT_WALLET,
+        "cohorts": cohorts,
+        "reconcile": {"mismatched": mismatched, "checked": len(cohorts)},
+        "source": {"csv": str(SEC["exchange_entities"]), "sha256": sha256(path),
+                   "query": "docs/dune-sql/exchange_outflow_by_entity.sql",
+                   "sql_sha256": meta.get("sql_sha256"), "execution_id": meta.get("execution_id")},
+    }
+
+
 def court_dockets_block(root: Path) -> dict | None:
     """Systematic RECAP docket enumeration plus address mining (C4)."""
     path = root / SEC["court_dockets"]
@@ -651,6 +775,7 @@ def build(root: Path | str = ROOT, *, use_cache: bool = True) -> dict:
     court_dockets = court_dockets_block(root)
     outflow_sensitivity = outflow_sensitivity_block(root)
     wallet_graph = wallet_graph_block(root)
+    exchange_entities = exchange_entities_block(root)
     warnings = []
     for chain in CHAINS:
         block = chains[chain]
@@ -671,6 +796,12 @@ def build(root: Path | str = ROOT, *, use_cache: bool = True) -> dict:
     if wallet_graph is None:
         warnings.append("wallet_graph: 未找到转账图聚类结果"
                         "（docs/dune-sql/wallet_graph_shared_counterparties.sql + analyze_wallet_graph.py）")
+    if exchange_entities is None:
+        warnings.append("outflows: 未找到按交易所实体拆分的定向流出"
+                        "（docs/dune-sql/exchange_outflow_by_entity.sql）")
+    elif exchange_entities["reconcile"]["mismatched"]:
+        warnings.append("outflows: 实体拆分口径与已发布的 30d 份额不一致："
+                        + ", ".join(exchange_entities["reconcile"]["mismatched"]))
     if outflow_sensitivity is None:
         warnings.append("outflows: 未找到窗口敏感性结果"
                         "（docs/dune-sql/outflow_window_sensitivity.sql + analyze_outflow_window_sensitivity.py）")
@@ -715,6 +846,7 @@ def build(root: Path | str = ROOT, *, use_cache: bool = True) -> dict:
         "court_dockets": court_dockets,
         "outflow_sensitivity": outflow_sensitivity,
         "wallet_graph": wallet_graph,
+        "exchange_entities": exchange_entities,
         "warnings": warnings,
         "sources": [
             {

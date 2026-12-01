@@ -234,6 +234,44 @@ def fixture_root(temp: Path, *, with_ethereum: bool = False, declare_integrity: 
         "evidence": {"csv": "data/observations/expansion/sanctions_multi_list_matches.csv"},
     })
 
+    HOT_WALLET = "0x28c6c06298d514db089934071355e5743bf21d60"
+    entity_rows = [
+        {"row_kind": "entity", "cohort": "oct29_2026_cluster", "subject": ADDRESS_A, "token": "USDT",
+         "freeze_time": "2026-10-29 21:01:35", "label_type": "deposit", "cex_name": "Kraken",
+         "labeled_tx_count": "3", "first_labeled_block_time": "", "last_labeled_block_time": "",
+         "distinct_labeled_counterparties": "1", "labeled_1d_raw": "100000000", "labeled_7d_raw": "200000000",
+         "labeled_30d_raw": "300000000", "labeled_prior30d_raw": "100000000",
+         "gross_30d_raw": "", "gross_prior30d_raw": ""},
+        {"row_kind": "entity", "cohort": "oct29_2026_cluster", "subject": HOT_WALLET, "token": "USDT",
+         "freeze_time": "2026-10-29 21:02:47", "label_type": "hot", "cex_name": "Binance",
+         "labeled_tx_count": "2", "first_labeled_block_time": "", "last_labeled_block_time": "",
+         "distinct_labeled_counterparties": "1", "labeled_1d_raw": "0", "labeled_7d_raw": "0",
+         "labeled_30d_raw": "100000000", "labeled_prior30d_raw": "200000000",
+         "gross_30d_raw": "", "gross_prior30d_raw": ""},
+        {"row_kind": "total", "cohort": "oct29_2026_cluster", "subject": ADDRESS_A, "token": "USDT",
+         "freeze_time": "", "label_type": "", "cex_name": "", "labeled_tx_count": "",
+         "first_labeled_block_time": "", "last_labeled_block_time": "",
+         "distinct_labeled_counterparties": "", "labeled_1d_raw": "", "labeled_7d_raw": "",
+         "labeled_30d_raw": "", "labeled_prior30d_raw": "",
+         "gross_30d_raw": "1000000000", "gross_prior30d_raw": "1000000000"},
+        {"row_kind": "total", "cohort": "oct29_2026_cluster", "subject": HOT_WALLET, "token": "USDT",
+         "freeze_time": "", "label_type": "", "cex_name": "", "labeled_tx_count": "",
+         "first_labeled_block_time": "", "last_labeled_block_time": "",
+         "distinct_labeled_counterparties": "", "labeled_1d_raw": "", "labeled_7d_raw": "",
+         "labeled_30d_raw": "", "labeled_prior30d_raw": "",
+         "gross_30d_raw": "1000000000", "gross_prior30d_raw": "1000000000"},
+        {"row_kind": "total", "cohort": "ofac_matched_starts", "subject": ADDRESS_C, "token": "USDT",
+         "freeze_time": "", "label_type": "", "cex_name": "", "labeled_tx_count": "",
+         "first_labeled_block_time": "", "last_labeled_block_time": "",
+         "distinct_labeled_counterparties": "", "labeled_1d_raw": "", "labeled_7d_raw": "",
+         "labeled_30d_raw": "", "labeled_prior30d_raw": "",
+         "gross_30d_raw": "500000000", "gross_prior30d_raw": "0"},
+    ]
+    with (root / "data/observations/expansion/exchange_outflow_entities.csv").open("w", encoding="utf-8", newline="") as stream:
+        writer = csv.DictWriter(stream, fieldnames=list(entity_rows[0]))
+        writer.writeheader()
+        writer.writerows(entity_rows)
+
     write_json(root / "data/observations/expansion/wallet_graph.json", {
         "schema_version": "wallet_graph.v1",
         "generated_at_utc": "2026-11-27T13:08:00+00:00",
@@ -718,6 +756,35 @@ class CourtDocketsTest(unittest.TestCase):
             payload = build(root, use_cache=False)
         self.assertIsNone(payload["court_dockets"])
         self.assertTrue(any("courts: 未找到 CourtListener" in w for w in payload["warnings"]))
+
+
+class ExchangeEntitiesTest(unittest.TestCase):
+    def test_block_splits_entities_and_controls_for_prior_window(self):
+        from expansion_overview import exchange_entities_block
+
+        with tempfile.TemporaryDirectory() as td:
+            root = fixture_root(Path(td))
+            block = exchange_entities_block(root)
+        self.assertIsNotNone(block)
+        cohort = block["cohorts"]["oct29_2026_cluster"]
+        self.assertAlmostEqual(cohort["labeled_share_30d"], 0.2, places=6)
+        self.assertAlmostEqual(cohort["labeled_share_prior30d"], 0.15, places=6)
+        self.assertEqual(cohort["top_entities"][0]["entity"], "Kraken")
+        self.assertEqual(cohort["by_label_type"]["deposit"], "300.000000")
+        self.assertEqual(cohort["excluding_hot_wallet"]["labeled_share_30d"], 0.3)
+        self.assertEqual(cohort["reconcile"]["match"], None)  # 无敏感性文件时不做核对
+        self.assertEqual(block["reconcile"]["mismatched"], [])
+
+    def test_reconcile_flags_mismatch_with_published_share(self):
+        from expansion_overview import exchange_entities_block
+
+        with tempfile.TemporaryDirectory() as td:
+            root = fixture_root(Path(td))
+            write_json(root / "data/observations/expansion/outflow_window_sensitivity.json",
+                       {"cohorts": {"oct29_2026_cluster": {"by_window": {"30d": {"labeled_share": "0.9"}}}}})
+            block = exchange_entities_block(root)
+        self.assertEqual(block["reconcile"]["mismatched"], ["oct29_2026_cluster"])
+        self.assertFalse(block["cohorts"]["oct29_2026_cluster"]["reconcile"]["match"])
 
 
 class WalletGraphTest(unittest.TestCase):

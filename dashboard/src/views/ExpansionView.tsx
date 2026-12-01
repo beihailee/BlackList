@@ -113,6 +113,7 @@ export function ExpansionView({ data, onSearchAddress }: { data: Overview; onSea
   const courts = expansion.court_dockets
   const sensitivity = expansion.outflow_sensitivity
   const walletGraph = expansion.wallet_graph
+  const exchangeEntities = expansion.exchange_entities
   const blocksecSnapshots = (expansion.tracker_cross_check ?? []).filter(
     (snapshot) => Object.keys(snapshot.by_event_type ?? {}).length > 0,
   )
@@ -679,6 +680,100 @@ export function ExpansionView({ data, onSearchAddress }: { data: Overview; onSea
               。执行 ID：OFAC <span className="mono">{outflows.executions.ofac || "—"}</span>，集群{" "}
               <span className="mono">{outflows.executions.cluster || "—"}</span>。
               交易所热钱包转出可能包含内部归集/运营动作，不解释为用户行为；集群公开触发原因未知，结论仅作描述。
+            </p>
+          </div>
+        </section>
+      )}
+
+      {exchangeEntities && (
+        <section className="panel">
+          <div className="panel-head">
+            <div>
+              <h2>定向流出的交易所归因（按实体，含前 30 天对照）</h2>
+              <p>
+                把「流向标签交易所」拆成具体交易所与钱包类型（热钱包 / 充值地址），
+                并用冻结前第 31–60 天作对照：如果冻结窗口的份额没有明显高于对照，就不能说存在异常集中。
+              </p>
+            </div>
+            <div className="view-actions">
+              <span className={`pill-tag ${exchangeEntities.reconcile.mismatched.length ? "warn" : "ok"}`}>
+                {exchangeEntities.reconcile.mismatched.length
+                  ? `${exchangeEntities.reconcile.mismatched.length} 个口径不一致`
+                  : "口径与已发布 30d 份额一致"}
+              </span>
+              <a className="btn-outline" href="/docs/exchange-outflow.md" target="_blank" rel="noreferrer">
+                <FileText size={14} aria-hidden />口径与边界
+              </a>
+            </div>
+          </div>
+          <div className="panel-body">
+            {Object.entries(exchangeEntities.cohorts).map(([cohort, data]) => {
+              const delta = data.labeled_share_30d != null && data.labeled_share_prior30d != null
+                ? (data.labeled_share_30d - data.labeled_share_prior30d) * 100
+                : null
+              return (
+                <div key={cohort} style={{ marginBottom: "1.1rem" }}>
+                  <div className="kv-list">
+                    <div className="kv-row">
+                      <span>
+                        {cohort === "oct29_2026_cluster" ? "2026-10-29 集群" : "OFAC 匹配起点"}
+                        {" · "}冻结前 30 天流向标签交易所
+                      </span>
+                      <strong className="tabular">
+                        {pctFmt(String(data.labeled_share_30d ?? ""))}
+                        <span className="muted">
+                          {" "}· 对照（前 30 天）{pctFmt(String(data.labeled_share_prior30d ?? ""))}
+                          {delta != null && ` · 差 ${delta >= 0 ? "+" : ""}${delta.toFixed(2)}pp`}
+                        </span>
+                      </strong>
+                    </div>
+                    <div className="kv-row">
+                      <span>剔除 Binance 热钱包种子后</span>
+                      <strong className="tabular">
+                        {pctFmt(String(data.excluding_hot_wallet.labeled_share_30d ?? ""))}
+                        <span className="muted">
+                          {" "}· 对照 {pctFmt(String(data.excluding_hot_wallet.labeled_share_prior30d ?? ""))}
+                        </span>
+                      </strong>
+                    </div>
+                  </div>
+                  <div className="table-wrap">
+                    <table className="data-table compact">
+                      <thead>
+                        <tr>
+                          <th>交易所</th>
+                          <th>类型</th>
+                          <th className="num">30d 金额</th>
+                          <th className="num">30d 份额</th>
+                          <th className="num">对照份额</th>
+                          <th className="num">笔数</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {data.top_entities.map((row) => (
+                          <tr key={`${cohort}-${row.entity}-${row.label_type}`}>
+                            <td>{row.entity}</td>
+                            <td className="muted">{row.label_type === "deposit" ? "充值地址" : "热钱包"}</td>
+                            <td className="num">{tokenFmt(row.labeled_30d_token)}</td>
+                            <td className="num">{row.share_30d == null ? "—" : pctFmt(String(row.share_30d))}</td>
+                            <td className="num muted">{row.share_prior30d == null ? "—" : pctFmt(String(row.share_prior30d))}</td>
+                            <td className="num">{formatNumber(row.tx)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )
+            })}
+            <p className="footnote">
+              {exchangeEntities.window}；分母是该队列全部种子的同期总流出（含无标签的种子）。
+              核对：实体拆分合计的 30d 份额与已发布敏感性结果
+              {exchangeEntities.reconcile.mismatched.length ? "不一致（见警告）" : "一致"}。
+              只统计直接转出；热钱包转出可能包含交易所内部归集；集群公开触发原因未知，结论仅作描述。
+              <br />
+              {exchangeEntities.generated_at_utc && `生成 ${utc(exchangeEntities.generated_at_utc)} · `}
+              执行 ID <span className="mono">{exchangeEntities.source.execution_id || "—"}</span>
             </p>
           </div>
         </section>

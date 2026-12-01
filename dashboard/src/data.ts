@@ -283,6 +283,53 @@ export type SecondSourceChain = {
   second_sha256: string | null
 }
 
+export type ExchangeEntityRow = {
+  entity: string
+  label_type: string
+  labeled_30d_token: string
+  labeled_prior30d_token: string
+  share_30d: number | null
+  share_prior30d: number | null
+  tx: number
+  subjects: number
+  only_hot_wallet_subject: boolean
+}
+
+export type ExchangeEntityCohort = {
+  gross_30d_token: string
+  gross_prior30d_token: string
+  labeled_30d_token: string
+  labeled_prior30d_token: string
+  labeled_share_30d: number | null
+  labeled_share_prior30d: number | null
+  excluding_hot_wallet: {
+    gross_30d_token: string
+    gross_prior30d_token: string
+    labeled_30d_token: string
+    labeled_prior30d_token: string
+    labeled_share_30d: number | null
+    labeled_share_prior30d: number | null
+  }
+  by_label_type: Record<string, string>
+  entities: ExchangeEntityRow[]
+  top_entities: ExchangeEntityRow[]
+  reconcile: {
+    computed_labeled_share_30d: number | null
+    published_labeled_share_30d: number | null
+    match: boolean | null
+  }
+}
+
+export type ExchangeEntities = {
+  schema_version: string
+  generated_at_utc: string | null
+  window: string
+  hot_wallet_excluded_from_control: string
+  cohorts: Record<string, ExchangeEntityCohort>
+  reconcile: { mismatched: string[]; checked: number }
+  source: { csv: string; sha256: string; query: string; sql_sha256: string | null; execution_id: string | null }
+}
+
 export type WalletGraphCluster = {
   members: number
   cohorts: Record<string, number>
@@ -510,6 +557,7 @@ export type Expansion = {
   court_dockets: CourtDockets | null
   outflow_sensitivity: OutflowSensitivity | null
   wallet_graph: WalletGraph | null
+  exchange_entities: ExchangeEntities | null
   warnings: string[]
   sources: { path: string; present: boolean; sha256: string | null }[]
 }
