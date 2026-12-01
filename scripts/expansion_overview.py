@@ -65,6 +65,10 @@ SEC = {
     "post_unfreeze_meta": Path("data/observations/expansion/post_unfreeze_outflows.meta.json"),
     "l2_prefreeze": Path("data/observations/expansion/l2_prefreeze_outflows.csv"),
     "l2_prefreeze_meta": Path("data/observations/expansion/l2_prefreeze_outflows.meta.json"),
+    "exchange_daily": Path("data/observations/expansion/exchange_daily_series.csv"),
+    "exchange_daily_meta": Path("data/observations/expansion/exchange_daily_series.meta.json"),
+    "deposit_labels": Path("data/observations/expansion/deposit_labels.csv"),
+    "deposit_labels_meta": Path("data/observations/expansion/deposit_labels.meta.json"),
     "aligned_events": Path("data/observations/aligned-study/events.csv"),
     "eth_block_times": Path("data/observations/expansion/ethereum_log_times.json"),
     "ethereum_logs": Path("data/observations/ethereum-study/ethereum-logs.json"),
@@ -785,6 +789,108 @@ def l2_prefreeze_block(root: Path) -> dict | None:
     }
 
 
+def exchange_daily_block(root: Path) -> dict | None:
+    """冻结前 60 天逐日流向曲线（按交易所实体），用于看临冻结前有无脉冲。"""
+    path = root / SEC["exchange_daily"]
+    rows = _rows(path)
+    if not rows:
+        return None
+    meta = _json(root / SEC["exchange_daily_meta"]) or {}
+    labeled: dict[tuple[str, int], int] = defaultdict(int)
+    gross: dict[tuple[str, int], int] = defaultdict(int)
+    labelled_ex: dict[tuple[str, int], int] = defaultdict(int)
+    gross_ex: dict[tuple[str, int], int] = defaultdict(int)
+    by_entity: dict[tuple[str, str, str], dict[int, int]] = defaultdict(lambda: defaultdict(int))
+    for row in rows:
+        cohort = row["cohort"]
+        offset = int(row["day_offset"])
+        if (row.get("row_kind") or "") == "total":
+            value = int(row["gross_raw"] or 0)
+            gross[(cohort, offset)] += value
+            if (row.get("subject") or "").lower() != HOT_WALLET:
+                gross_ex[(cohort, offset)] += value
+            continue
+        value = int(row["amount_raw"] or 0)
+        labeled[(cohort, offset)] += value
+        by_entity[(cohort, row["cex_name"], row["label_type"])][offset] += value
+        if (row.get("subject") or "").lower() != HOT_WALLET:
+            labelled_ex[(cohort, offset)] += value
+    cohorts: dict[str, dict] = {}
+    for cohort in sorted({key[0] for key in gross}):
+        series = []
+        for offset in range(-60, 1):
+            total = gross.get((cohort, offset), 0)
+            total_ex = gross_ex.get((cohort, offset), 0)
+            lab = labeled.get((cohort, offset), 0)
+            lab_ex = labelled_ex.get((cohort, offset), 0)
+            series.append({
+                "day": offset,
+                "gross_token": token_str(total),
+                "labeled_token": token_str(lab),
+                "share": round(lab / total, 6) if total else None,
+                "gross_token_excluding_hot_wallet": token_str(total_ex),
+                "labeled_token_excluding_hot_wallet": token_str(lab_ex),
+                "share_excluding_hot_wallet": round(lab_ex / total_ex, 6) if total_ex else None,
+            })
+        checkpoints = {str(offset): next((item for item in series if item["day"] == offset), None)
+                       for offset in (-1, -3, -7, -14, -30, -60)}
+        entity_series = []
+        for (cohort_name, cex, kind), values in by_entity.items():
+            if cohort_name != cohort or not cex:
+                continue
+            entity_series.append({
+                "entity": cex, "label_type": kind,
+                "total_token": token_str(sum(values.values())),
+                "days": [{"day": day, "amount_token": token_str(values[day])}
+                         for day in sorted(values)][-60:],
+            })
+        entity_series.sort(key=lambda item: -float(item["total_token"]))
+        entity_series = entity_series[:6]
+        cohorts[cohort] = {"series": series, "checkpoints": checkpoints, "top_entities": entity_series}
+    return {
+        "schema_version": "expansion_exchange_daily.v1",
+        "generated_at_utc": meta.get("saved_at_utc"),
+        "window": "冻结前 60 天（按日，day=0 为冻结当天）",
+        "cohorts": cohorts,
+        "source": {"csv": str(SEC["exchange_daily"]), "sha256": sha256(path),
+                   "query": "docs/dune-sql/exchange_daily_series.sql",
+                   "sql_sha256": meta.get("sql_sha256"), "execution_id": meta.get("execution_id")},
+    }
+
+
+def deposit_labels_block(root: Path) -> dict | None:
+    """充值地址标签回导：冻结地址里有多少本身就是交易所充值地址。"""
+    path = root / SEC["deposit_labels"]
+    rows = _rows(path)
+    if not rows:
+        return None
+    meta = _json(root / SEC["deposit_labels_meta"]) or {}
+    frozen = [row for row in rows if row["scope"] == "frozen_address"]
+    counterparties = [row for row in rows if row["scope"] == "seed_counterparty"]
+    by_chain: dict[str, int] = defaultdict(int)
+    by_entity: dict[str, int] = defaultdict(int)
+    for row in frozen:
+        by_chain[row["blockchain"]] += 1
+        by_entity[row["cex_name"]] += 1
+    return {
+        "schema_version": "expansion_deposit_labels.v1",
+        "generated_at_utc": meta.get("saved_at_utc"),
+        "frozen_addresses": {
+            "total": len(frozen),
+            "by_chain": dict(sorted(by_chain.items())),
+            "by_entity": [{"entity": name, "count": count}
+                          for name, count in sorted(by_entity.items(), key=lambda kv: -kv[1])[:12]],
+            "sample": [{"chain": row["blockchain"], "address": row["address"],
+                        "entity": row["cex_name"], "label_time": row["label_time"]} for row in frozen[:12]],
+        },
+        "seed_counterparties": {"total": len(counterparties),
+                                "unique_addresses": len({row["address"] for row in counterparties})},
+        "source": {"csv": str(SEC["deposit_labels"]), "sha256": sha256(path),
+                   "query": "docs/dune-sql/deposit_label_export.sql",
+                   "sql_sha256": meta.get("sql_sha256"), "execution_id": meta.get("execution_id")},
+    }
+
+
 def court_dockets_block(root: Path) -> dict | None:
     """Systematic RECAP docket enumeration plus address mining (C4)."""
     path = root / SEC["court_dockets"]
@@ -900,6 +1006,8 @@ def build(root: Path | str = ROOT, *, use_cache: bool = True) -> dict:
     exchange_entities = exchange_entities_block(root)
     post_unfreeze = post_unfreeze_block(root)
     l2_prefreeze = l2_prefreeze_block(root)
+    exchange_daily = exchange_daily_block(root)
+    deposit_labels = deposit_labels_block(root)
     warnings = []
     for chain in CHAINS:
         block = chains[chain]
@@ -932,6 +1040,12 @@ def build(root: Path | str = ROOT, *, use_cache: bool = True) -> dict:
     if l2_prefreeze is None:
         warnings.append("l2_prefreeze: 未找到 L2 冻结前转出结果"
                         "（docs/dune-sql/l2_prefreeze_outflows.sql）")
+    if exchange_daily is None:
+        warnings.append("outflows: 未找到冻结前逐日流向曲线"
+                        "（docs/dune-sql/exchange_daily_series.sql）")
+    if deposit_labels is None:
+        warnings.append("exchange labels: 未找到充值地址回导"
+                        "（docs/dune-sql/deposit_label_export.sql）")
     if outflow_sensitivity is None:
         warnings.append("outflows: 未找到窗口敏感性结果"
                         "（docs/dune-sql/outflow_window_sensitivity.sql + analyze_outflow_window_sensitivity.py）")
@@ -979,6 +1093,8 @@ def build(root: Path | str = ROOT, *, use_cache: bool = True) -> dict:
         "exchange_entities": exchange_entities,
         "post_unfreeze": post_unfreeze,
         "l2_prefreeze": l2_prefreeze,
+        "exchange_daily": exchange_daily,
+        "deposit_labels": deposit_labels,
         "warnings": warnings,
         "sources": [
             {

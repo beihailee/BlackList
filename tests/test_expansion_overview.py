@@ -272,6 +272,32 @@ def fixture_root(temp: Path, *, with_ethereum: bool = False, declare_integrity: 
         writer.writeheader()
         writer.writerows(entity_rows)
 
+    daily_rows = [
+        {"row_kind": "total", "cohort": "oct29_2026_cluster", "subject": ADDRESS_A, "day_offset": "-1",
+         "cex_name": "<nil>", "label_type": "<nil>", "tx": "2", "amount_raw": "<nil>", "gross_raw": "1000000000"},
+        {"row_kind": "entity", "cohort": "oct29_2026_cluster", "subject": ADDRESS_A, "day_offset": "-1",
+         "cex_name": "Kraken", "label_type": "deposit", "tx": "1", "amount_raw": "400000000", "gross_raw": "<nil>"},
+        {"row_kind": "total", "cohort": "oct29_2026_cluster", "subject": HOT_WALLET, "day_offset": "-1",
+         "cex_name": "<nil>", "label_type": "<nil>", "tx": "1", "amount_raw": "<nil>", "gross_raw": "500000000"},
+        {"row_kind": "entity", "cohort": "oct29_2026_cluster", "subject": HOT_WALLET, "day_offset": "-1",
+         "cex_name": "Binance", "label_type": "hot", "tx": "1", "amount_raw": "500000000", "gross_raw": "<nil>"},
+    ]
+    with (root / "data/observations/expansion/exchange_daily_series.csv").open("w", encoding="utf-8", newline="") as stream:
+        writer = csv.DictWriter(stream, fieldnames=list(daily_rows[0]))
+        writer.writeheader()
+        writer.writerows(daily_rows)
+
+    deposit_rows = [
+        {"scope": "frozen_address", "blockchain": "ethereum", "address": ADDRESS_A, "cex_name": "Kraken",
+         "label_time": "2023-01-01 00:00:00.000 UTC"},
+        {"scope": "seed_counterparty", "blockchain": "ethereum", "address": ADDRESS_C, "cex_name": "Binance",
+         "label_time": "2023-06-01 00:00:00.000 UTC"},
+    ]
+    with (root / "data/observations/expansion/deposit_labels.csv").open("w", encoding="utf-8", newline="") as stream:
+        writer = csv.DictWriter(stream, fieldnames=list(deposit_rows[0]))
+        writer.writeheader()
+        writer.writerows(deposit_rows)
+
     pu_rows = [
         {"cohort": "van_loon_2025", "address": ADDRESS_A, "token": "USDT",
          "unfreeze_time": "2025-03-22 10:00:00", "tx_after": "3", "recipients_after": "2",
@@ -784,6 +810,23 @@ class CourtDocketsTest(unittest.TestCase):
             payload = build(root, use_cache=False)
         self.assertIsNone(payload["court_dockets"])
         self.assertTrue(any("courts: 未找到 CourtListener" in w for w in payload["warnings"]))
+
+
+class ExchangeDailyTest(unittest.TestCase):
+    def test_daily_series_and_hot_wallet_variant(self):
+        from expansion_overview import deposit_labels_block, exchange_daily_block
+
+        with tempfile.TemporaryDirectory() as td:
+            root = fixture_root(Path(td))
+            daily = exchange_daily_block(root)
+            deposit = deposit_labels_block(root)
+        cohort = daily["cohorts"]["oct29_2026_cluster"]
+        self.assertAlmostEqual(cohort["checkpoints"]["-1"]["share"], 0.6)  # 400+500 / 1000+500
+        self.assertAlmostEqual(cohort["checkpoints"]["-1"]["share_excluding_hot_wallet"], 0.4)
+        self.assertEqual(daily["cohorts"]["oct29_2026_cluster"]["top_entities"][0]["entity"], "Binance")
+        self.assertEqual(deposit["frozen_addresses"]["total"], 1)
+        self.assertEqual(deposit["frozen_addresses"]["by_entity"][0]["entity"], "Kraken")
+        self.assertEqual(deposit["seed_counterparties"]["unique_addresses"], 1)
 
 
 class PostUnfreezeTest(unittest.TestCase):

@@ -283,6 +283,48 @@ export type SecondSourceChain = {
   second_sha256: string | null
 }
 
+export type ExchangeDailyPoint = {
+  day: number
+  gross_token: string
+  labeled_token: string
+  share: number | null
+  gross_token_excluding_hot_wallet: string
+  labeled_token_excluding_hot_wallet: string
+  share_excluding_hot_wallet: number | null
+}
+
+export type ExchangeDailyCohort = {
+  series: ExchangeDailyPoint[]
+  checkpoints: Record<string, ExchangeDailyPoint | null>
+  top_entities: {
+    entity: string
+    label_type: string
+    total_token: string
+    days: { day: number; amount_token: string }[]
+  }[]
+}
+
+export type ExchangeDaily = {
+  schema_version: string
+  generated_at_utc: string | null
+  window: string
+  cohorts: Record<string, ExchangeDailyCohort>
+  source: { csv: string; sha256: string; query: string; sql_sha256: string | null; execution_id: string | null }
+}
+
+export type DepositLabels = {
+  schema_version: string
+  generated_at_utc: string | null
+  frozen_addresses: {
+    total: number
+    by_chain: Record<string, number>
+    by_entity: { entity: string; count: number }[]
+    sample: { chain: string; address: string; entity: string; label_time: string }[]
+  }
+  seed_counterparties: { total: number; unique_addresses: number }
+  source: { csv: string; sha256: string; query: string; sql_sha256: string | null; execution_id: string | null }
+}
+
 export type PostUnfreezeCohort = {
   events_with_activity: number
   with_outflow_after: number
@@ -600,6 +642,8 @@ export type Expansion = {
   exchange_entities: ExchangeEntities | null
   post_unfreeze: PostUnfreeze | null
   l2_prefreeze: L2PreFreeze | null
+  exchange_daily: ExchangeDaily | null
+  deposit_labels: DepositLabels | null
   warnings: string[]
   sources: { path: string; present: boolean; sha256: string | null }[]
 }

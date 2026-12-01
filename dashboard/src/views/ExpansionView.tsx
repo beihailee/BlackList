@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { ArrowDownToLine, CircleAlert, FileText } from "lucide-react"
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
+import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
 import { formatNumber, utc, type Expansion, type ExpansionChain, type Overview } from "@/data"
 import { LiquidSegment } from "../components/LiquidControls"
 
@@ -116,6 +116,8 @@ export function ExpansionView({ data, onSearchAddress }: { data: Overview; onSea
   const exchangeEntities = expansion.exchange_entities
   const postUnfreeze = expansion.post_unfreeze
   const l2PreFreeze = expansion.l2_prefreeze
+  const exchangeDaily = expansion.exchange_daily
+  const depositLabels = expansion.deposit_labels
   const blocksecSnapshots = (expansion.tracker_cross_check ?? []).filter(
     (snapshot) => Object.keys(snapshot.by_event_type ?? {}).length > 0,
   )
@@ -960,6 +962,127 @@ export function ExpansionView({ data, onSearchAddress }: { data: Overview; onSea
               覆盖按交易哈希匹配、未做地址/金额二次校验；追踪器口径随快照变化，结论只绑定这一次快照。
               <br />
               {provenanceLine(trackerCoverage)}
+            </p>
+          </div>
+        </section>
+      )}
+
+      {exchangeDaily && (
+        <section className="panel">
+          <div className="panel-head">
+            <div>
+              <h2>冻结前 60 天逐日流向与冻结地址的充值地址身份</h2>
+              <p>
+                把 1d/7d/30d 三个窗口点升级成逐日曲线（按冻结当天对齐），并展示回导的充值地址标签：
+                我们冻结过的 EVM 地址里有多少本身就是交易所充值地址。
+              </p>
+            </div>
+            <div className="view-actions">
+              <a className="btn-outline" href="/docs/exchange-outflow.md" target="_blank" rel="noreferrer">
+                <FileText size={14} aria-hidden />口径与边界
+              </a>
+            </div>
+          </div>
+          <div className="panel-body">
+            {Object.entries(exchangeDaily.cohorts).map(([cohort, data]) => {
+              const points = data.series.map((point) => ({
+                day: point.day,
+                withHot: (point.share ?? 0) * 100,
+                withoutHot: (point.share_excluding_hot_wallet ?? 0) * 100,
+              }))
+              return (
+                <div key={cohort} style={{ marginBottom: "1rem" }}>
+                  <div className="kv-row" style={{ marginBottom: "0.3rem" }}>
+                    <strong>{cohort === "oct29_2026_cluster" ? "2026-10-29 集群" : "OFAC 匹配起点"}</strong>
+                    <span className="muted">逐日「流向标签交易所」份额（%）</span>
+                  </div>
+                  {data.series.some((point) => point.share != null) ? (
+                    <ResponsiveContainer width="100%" height={190}>
+                      <LineChart data={points} margin={{ top: 4, right: 12, bottom: 0, left: -18 }}>
+                        <CartesianGrid strokeDasharray="3 3" stroke="var(--grid)" />
+                        <XAxis dataKey="day" tick={{ fontSize: 10 }} interval={9} />
+                        <YAxis tick={{ fontSize: 10 }} domain={[0, 100]} />
+                        <Tooltip
+                          formatter={(value) => `${Number(value ?? 0).toFixed(2)}%`}
+                          labelFormatter={(day) => `冻结前 ${Math.abs(Number(day))} 天`}
+                        />
+                        <Line type="monotone" dataKey="withHot" name="含热钱包" stroke="var(--eth)" dot={false} strokeWidth={2} />
+                        <Line type="monotone" dataKey="withoutHot" name="剔除热钱包种子" stroke="var(--warn)" dot={false} strokeWidth={2} />
+                      </LineChart>
+                    </ResponsiveContainer>
+                  ) : (
+                    <p className="muted">该队列在冻结前 60 天没有可用的逐日流出记录。</p>
+                  )}
+                  <div className="table-wrap">
+                    <table className="data-table compact">
+                      <thead>
+                        <tr>
+                          <th>冻结前</th>
+                          <th className="num">1 天</th>
+                          <th className="num">3 天</th>
+                          <th className="num">7 天</th>
+                          <th className="num">14 天</th>
+                          <th className="num">30 天</th>
+                          <th className="num">60 天</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        <tr>
+                          <td>份额（含热钱包）</td>
+                          {["-1", "-3", "-7", "-14", "-30", "-60"].map((key) => (
+                            <td className="num" key={key}>{pctFmt(String(data.checkpoints[key]?.share ?? ""))}</td>
+                          ))}
+                        </tr>
+                        <tr>
+                          <td>份额（剔除热钱包）</td>
+                          {["-1", "-3", "-7", "-14", "-30", "-60"].map((key) => (
+                            <td className="num" key={key}>{pctFmt(String(data.checkpoints[key]?.share_excluding_hot_wallet ?? ""))}</td>
+                          ))}
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )
+            })}
+            {depositLabels && (
+              <div>
+                <div className="kv-row">
+                  <span>冻结过的 EVM 地址中，本身是交易所充值地址的</span>
+                  <strong className="tabular">{formatNumber(depositLabels.frozen_addresses.total)} 个</strong>
+                </div>
+                <div className="table-wrap">
+                  <table className="data-table compact">
+                    <thead>
+                      <tr>
+                        <th>交易所</th>
+                        <th className="num">数量</th>
+                        <th>示例地址</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {depositLabels.frozen_addresses.by_entity.slice(0, 6).map((row) => (
+                        <tr key={row.entity}>
+                          <td>{row.entity}</td>
+                          <td className="num">{formatNumber(row.count)}</td>
+                          <td className="mono muted" style={{ fontSize: "0.7rem" }}>
+                            {depositLabels.frozen_addresses.sample.filter((item) => item.entity === row.entity).slice(0, 2).map((item) => shortAddr(item.address)).join(" · ") || "—"}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+            <p className="footnote">
+              逐日曲线按"冻结前第 N 天"对齐后汇总，day=-1 为冻结前 24 小时；「剔除热钱包」同时剔除 Binance 热钱包
+              <span className="mono"> 0x28c6…1d60 </span>作为种子。充值地址来自 <span className="mono">cex.deposit_addresses</span>，
+              与只导出热钱包的旧标签表互补（旧表只命中 2 个冻结地址）。
+              <br />
+              {exchangeDaily.generated_at_utc && `生成 ${utc(exchangeDaily.generated_at_utc)} · `}
+              执行 ID <span className="mono">{exchangeDaily.source.execution_id || "—"}</span> /{" "}
+              <span className="mono">{depositLabels?.source.execution_id || "—"}</span>
             </p>
           </div>
         </section>
