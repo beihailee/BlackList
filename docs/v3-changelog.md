@@ -43,7 +43,7 @@ v2 已经完成 Ethereum+TRON 的事件、同窗研究、实时采集、论文�
 | 项 | 内容 |
 | --- | --- |
 | 脚本 | 新增 **15 个**（`scripts/` 从 38 增到 53），修改 7 个（含 `dashboard.py`、`backfill_evm_usdc.py` 的 3 个参数缺失与 `header_hash` bug 修复） |
-| 测试 | 新增 5 个测试文件、**37 项扩展层测试**；全量 **64 项通过、0 跳过**（此前 27 项、7 项跳过） |
+| 测试 | 新增 5 个测试文件、**37 项扩展层测试**；全量 **81 项通过、0 跳过**（截至 v3.1.0；此前 64 项） |
 | 凭据 | `.env` 增加 `ETHERSCAN_API_KEY`、`TRONGRID_API_KEY`、`TRONSCAN_API_KEY`、`COURTLISTENER_API_TOKEN`；`.env.example` 同步占位 |
 | 缓存与限速 | Dune/CourtListener/TronScan 的响应缓存到 `data/raw/`，重跑零 API 消耗；免费额度节流（Etherscan 3/s、CourtListener 5/min、TronScan 分页） |
 | 数据版本 | 所有扩展层结果带 **execution id / SHA-256 / 抓取时间**，可回溯到具体快照 |
@@ -79,7 +79,7 @@ v2 已经完成 Ethereum+TRON 的事件、同窗研究、实时采集、论文�
 ```bash
 cd BlackList_v3
 python3 scripts/verify_delivery.py                 # 7/7 PASS
-python3 -m unittest discover -s tests -v           # 64 项通过
+python3 -m unittest discover -s tests -v           # 81 项通过
 python3 scripts/expansion_overview.py --summary     # 扩展层各块有数
 python3 scripts/dashboard.py --port 8778            # 看板「链上扩展」页
 ```
