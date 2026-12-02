@@ -40,7 +40,7 @@ MSBD5017 Topic 8 研究 Ethereum 和 TRON 上可观测的稳定币黑名单事�
 | 重绘论文图表（离线，需 `matplotlib`、`numpy`） | `python3 scripts/generate_paper_figures.py --lang both` |
 | 可选联网复核与重抓（需公网 RPC 端点） | `python3 scripts/verify_delivery.py --online` · `scripts/analyze_contract_targets.py` · `scripts/analyze_ofac_outflows.py` · `scripts/analyze_high_impact_outflows.py` |
 | 重建历史与同窗统计 | `python3 scripts/build_study.py` · `python3 scripts/build_aligned_study.py` |
-| 验证固定研究层（用固定快照重跑聚类/制裁/tracker/图聚类/敏感性 → overview；不引入新事件） | `python3 scripts/verify_analysis.py`（先看计划可加 `--dry-run`；联网步骤自动跳过并列出） |
+| 验证固定研究层（用固定快照重跑聚类/制裁/tracker/图聚类/敏感性 → overview；不写归档、不引入新事件） | `python3 scripts/verify_analysis.py`（先看计划可加 `--dry-run`；联网步骤自动跳过并列出） |
 | 扩展层（Base/Arbitrum、标签、流出、截止余额） | `python3 scripts/import_dune_exchange_outflows.py …` · `python3 scripts/expansion_overview.py --write --summary` |
 | TRON 同窗重取复核（需 `TRONGRID_API_KEY`） | `python3 scripts/backfill_tron_usdt.py --start 2024-01-01T00:00:00Z --end 2026-10-01T00:00:00Z --output data/observations/tron-aligned` |
 | 解冻后资金去向 / L2 冻结前转出 | [docs/post-unfreeze-flows.md](docs/post-unfreeze-flows.md) |

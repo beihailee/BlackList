@@ -101,7 +101,7 @@ dashboard.py --live
 
 - **看板读取**：`/api/overview` 每次请求调用 `build_merged(write=False)`，把归档快照与实时输出**在内存里**合并；`/merged-live-events.csv` 同样动态生成。所以不跑归档也能看到新事件。
 - **落盘**：`merge_live_archive.py --write` 才会更新 `archive/merged_events.csv` 与 `rolling_checkpoint.json`（16,496 条 / live 275）。
-- **研究层（固定）**：分析结论锚定在同窗（2024-01-01 → 2026-10-01），**不随实时事件更新**；`verify_analysis.py` 只用固定快照重跑 7 步（聚类→制裁→tracker→图聚类→敏感性→overview）做可复现性检查，联网步骤自动跳过并列出。
+- **研究层（固定）**：分析结论锚定在同窗（2024-01-01 → 2026-10-01），**不随实时事件更新**；`verify_analysis.py` 只用固定快照重跑 6 步（聚类→制裁→tracker→图聚类→敏感性→overview）做可复现性检查（默认不写归档；`--merge` 才把 live 并入归档），联网步骤自动跳过并列出。
 - **时间戳**：`generated_at_utc`（首次生成）/ `refreshed_at_utc`（重算）/ `data_as_of_utc`（输入数据截至）。
 
 ## 8. 离线边界（必须写进报告）

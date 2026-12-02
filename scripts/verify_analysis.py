@@ -16,9 +16,9 @@ listed in the report as skipped so the boundary is explicit.
 
 Usage::
 
-    python3 scripts/verify_analysis.py                 # merge + all offline steps
+    python3 scripts/verify_analysis.py                 # re-run all offline analyses (no archive write)
     python3 scripts/verify_analysis.py --dry-run       # show the plan only
-    python3 scripts/verify_analysis.py --skip-merge
+    python3 scripts/verify_analysis.py --merge         # also fold live events into the rolling archive
     python3 scripts/verify_analysis.py --only sanctions,tracker
 """
 from __future__ import annotations
@@ -251,14 +251,15 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--only", default="", help="只验证指定步骤（逗号分隔）")
     parser.add_argument("--skip", default="", help="跳过指定步骤（逗号分隔）")
-    parser.add_argument("--skip-merge", action="store_true", help="不合并实时事件，只重算分析")
+    parser.add_argument("--merge", action="store_true",
+                        help="把实时事件并入滚动归档（默认不做：验证不应改变监测层数据）")
     parser.add_argument("--dry-run", action="store_true", help="只打印计划，不执行")
     parser.add_argument("--timeout", type=int, default=900, help="单步超时秒数")
     parser.add_argument("--report", type=Path, default=REPORT)
     args = parser.parse_args(argv)
 
     steps = build_steps()
-    if args.skip_merge:
+    if not args.merge:
         steps = [step for step in steps if step.name != "merge"]
     steps = select_steps(steps, args.only, args.skip)
 
