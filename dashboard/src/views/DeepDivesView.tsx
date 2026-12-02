@@ -2,7 +2,7 @@ import { ArrowDownToLine, ExternalLink } from "lucide-react"
 import { chains, chainNames, formatNumber, type Overview } from "@/data"
 import { GlassStage, LiquidSegment } from "../components/LiquidControls"
 
-export type DeepDiveTab = "issuers" | "clusters" | "court" | "trackers" | "outflows" | "contracts" | "binance"
+export type DeepDiveTab = "issuers" | "clusters" | "court" | "trackers" | "contracts" | "binance"
 
 const MATCH_TIER_LABEL: Record<string, string> = {
   exact_address_set: "精确地址集重合",
@@ -49,8 +49,6 @@ export function DeepDivesView({
   onSearchAddress: (addr: string) => void
 }) {
   const archive = data.archive_baseline
-  const outflows = data.ofac_outflows
-  const highImpact = data.high_impact_outflows
   const contracts = data.contract_targets
   const clusterAudit = data.cluster_tracker_audit
   const courtFilings = data.court_filings ?? []
@@ -61,7 +59,6 @@ export function DeepDivesView({
     { id: "clusters", label: "批量聚类" },
     { id: "court", label: "法院与DOJ" },
     { id: "trackers", label: "追踪器对照" },
-    { id: "outflows", label: "前序流出" },
     { id: "contracts", label: "合约边界" },
     { id: "binance", label: "币安个案" },
   ]
@@ -358,6 +355,9 @@ export function DeepDivesView({
                 </table>
               </div>
             </div>
+            <p className="footnote">
+              系统化 RECAP 枚举（30 宗 docket、38 份文书、122 个地址，其中 50 个命中冻结表）见「资金流向与外部对照」页；本表只保留人工分层的 DOJ/法院/发行人公告案例。
+            </p>
           </section>
 
           <div className="grid-2">
@@ -465,97 +465,11 @@ export function DeepDivesView({
                 </table>
               </div>
               <p className="footnote">
-                基于上述实证偏差，论文第 7 节提出四项低成本政策—技术改革方案：① 链上最小化元数据提交（reason_code、jurisdiction、filing_hash）；② 跨发行人冻结状态共享注册表（收窄 34.8 天中位异步窗口）；③ 强制区分 D1/D2 与销毁后仍冻结状态的标准化披露；④ 面向无辜波及方的时限申诉与链上可验证解冻通道。
+                基于上述实证偏差，论文第 7 节提出四项低成本政策—技术改革方案：① 链上最小化元数据提交（reason_code、jurisdiction、filing_hash）；② 跨发行人冻结状态共享注册表（收窄 34.8 天中位异步窗口）；③ 强制区分 D1/D2 与销毁后仍冻结状态的标准化披露；④ 面向无辜波及方的时限申诉与链上可验证解冻通道。固定快照双向对账（TronScan 覆盖 88.39%、反向残差 0、2026 年降至 80.21%）见「数据与验证」页。
               </p>
             </div>
           </section>
         </div>
-      )}
-
-      {activeTab === "outflows" && outflows && (
-        <section className="panel">
-          <div className="panel-head">
-            <div>
-              <h2>冻结前资金流出对照：OFAC 制裁 vs 2026-10-29 多地址集群及大额冻结</h2>
-              <p>直接查询以太坊主网原生 Transfer(from=target) 日志；2026-10-29 多地址集群为事后识别（公开诱因未知），仅 0x28c6…1d60 经官方证明归属 Binance。</p>
-            </div>
-            <div className="view-actions">
-              {highImpact && <a className="btn-outline" href="/extensions-high-impact-outflows.csv" download><ArrowDownToLine size={14} aria-hidden />10-29 多地址集群 & 大额 CSV</a>}
-              <a className="btn-outline" href="/extensions-ofac-outflows.csv" download><ArrowDownToLine size={14} aria-hidden />OFAC 189 笔明细 CSV</a>
-            </div>
-          </div>
-          <div className="panel-body">
-            <div className="table-wrap">
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th>对照组</th>
-                    <th className="num">样本冻结事件数</th>
-                    <th className="num">冻结前 1 天 (24h) 转出</th>
-                    <th className="num">冻结前 7 天转出</th>
-                    <th className="num">冻结瞬间余额 (D1)</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {highImpact && (
-                    <tr>
-                      <td><strong>2026-10-29 多地址集群（公开诱因未知）</strong></td>
-                      <td className="num">{highImpact.cohorts.oct29_2026_cluster.events}</td>
-                      <td className="num">
-                        <strong>{fmtNum(highImpact.cohorts.oct29_2026_cluster.outflow_1d_total_token)}</strong>
-                        <div className="muted">{highImpact.cohorts.oct29_2026_cluster.events_with_1d_outflow} 笔 ({fmtPct(highImpact.cohorts.oct29_2026_cluster.outflow_1d_share)})</div>
-                      </td>
-                      <td className="num">
-                        <strong>{fmtNum(highImpact.cohorts.oct29_2026_cluster.outflow_7d_total_token)}</strong>
-                        <div className="muted">{highImpact.cohorts.oct29_2026_cluster.events_with_7d_outflow} 笔 ({fmtPct(highImpact.cohorts.oct29_2026_cluster.outflow_7d_share)})</div>
-                      </td>
-                      <td className="num"><strong>{fmtNum(highImpact.cohorts.oct29_2026_cluster.balance_at_freeze_total_token)}</strong></td>
-                    </tr>
-                  )}
-                  {highImpact && (
-                    <tr>
-                      <td><strong>其余 Top 12 非 OFAC 大额冻结</strong></td>
-                      <td className="num">{highImpact.cohorts.top_non_ofac_high_value.events}</td>
-                      <td className="num">
-                        {fmtNum(highImpact.cohorts.top_non_ofac_high_value.outflow_1d_total_token)}
-                        <div className="muted">{highImpact.cohorts.top_non_ofac_high_value.events_with_1d_outflow} 笔 ({fmtPct(highImpact.cohorts.top_non_ofac_high_value.outflow_1d_share)})</div>
-                      </td>
-                      <td className="num">
-                        {fmtNum(highImpact.cohorts.top_non_ofac_high_value.outflow_7d_total_token)}
-                        <div className="muted">{highImpact.cohorts.top_non_ofac_high_value.events_with_7d_outflow} 笔 ({fmtPct(highImpact.cohorts.top_non_ofac_high_value.outflow_7d_share)})</div>
-                      </td>
-                      <td className="num">{fmtNum(highImpact.cohorts.top_non_ofac_high_value.balance_at_freeze_total_token)}</td>
-                    </tr>
-                  )}
-                  {(["USDT", "USDC"] as const).map((tok) => {
-                    const d = outflows.by_token[tok]
-                    return (
-                      <tr key={tok}>
-                        <td>
-                          <strong>OFAC 制裁子集 · {tok}</strong>
-                          <div className="muted">30 天累计转出 {fmtNum(d.windows["30d"].gross_outflow_total_token)}</div>
-                        </td>
-                        <td className="num">{d.ofac_episode_starts}</td>
-                        <td className="num">
-                          {fmtNum(d.windows["1d"].gross_outflow_total_token)}
-                          <div className="muted">{d.windows["1d"].events_with_outflow} 笔 ({fmtPct(d.windows["1d"].outflow_event_share)})</div>
-                        </td>
-                        <td className="num">
-                          {fmtNum(d.windows["7d"].gross_outflow_total_token)}
-                          <div className="muted">{d.windows["7d"].events_with_outflow} 笔 ({fmtPct(d.windows["7d"].outflow_event_share)})</div>
-                        </td>
-                        <td className="num">{fmtNum(d.balance_at_freeze_total_token)}</td>
-                      </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
-            </div>
-            <p className="footnote">
-              核心机制对比：在排除 161 个零余额样本后，有余额（D1 &gt; 0）OFAC 地址冻结前 24h 转出仍为 0/28（95% CI 0.0%–12.1%，仅 Lazarus Group 提前 8–30 天转出 2,550 万 USDC）；反观事后识别的 2026-10-29 多地址集群（公开诱因未知），13 笔冻结中有 9 笔（69.2%）在前 24h 合计流转 59.02 亿美元，其中 5 个冻结时余额为零的地址在前 24h 均有转出（合计 10.00 亿美元）且冻结时余额为零。注：交易所运营热钱包的转出包含日常提现与归集，不能自动等同于规避行为。
-            </p>
-          </div>
-        </section>
       )}
 
       {activeTab === "contracts" && contracts && (

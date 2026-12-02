@@ -250,6 +250,7 @@ export function CrossChainView({ data }: { data: Overview }) {
             </div>
             <p className="footnote">
               TRON 外部索引在 6,555 条重叠中有 {formatNumber(tron.two_values_agree)} 条一致、{formatNumber(tron.two_values_differ)} 条存在差异，已分别保留在逐笔 CSV 中，不用于推算全链存量。
+              Base/Arbitrum 的 2026-10-01 截止余额与第二来源复核见「数据与验证」页；TRON 历史余额不可得属结构性边界。
             </p>
           </div>
         </section>
