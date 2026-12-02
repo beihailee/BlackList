@@ -13,6 +13,7 @@
 | `tornado_interactions.csv` | 31 | 0.01 MB | `export_tornado_interactions.sql` | 105 个种子与 Tornado Cash 的存取交互（5 个种子命中：30 条 OFAC 队列 + 1 条集群） |
 | `tornado_all_project_addresses.csv` | 2,291 | 0.44 MB | `export_tornado_all_project_addresses.sql` | 全部项目 Ethereum 地址（3,753 个冻结地址 + 种子）的 Tornado 交互原始记录 |
 | `tornado_full_history.csv` | 614,196 | 134 MB | `export_tornado_full_history.sql` | **Tornado Cash 全量存取记录**（2019-12 → 2026-11），可在试用结束后离线匹配任意地址 |
+| `contract_mapping.csv` | 549 | 0.05 MB | `export_contract_mapping.sql` | 项目 Ethereum 地址的合约归属：**549 个是合约**，涉及 54 个项目；其中 **Tornado Cash 49 个**、1inch 11、Uniswap 5、Lido 2 |
 
 ## 2. 这些数据能支撑哪些分析
 
@@ -23,7 +24,10 @@
    所有 ≥100 USDT 的对手方（DEX、桥、其他地址），补上"直接转出只覆盖 CEX"的短板。
 3. **混币器使用**（tornado）：5 个种子（4 个 OFAC 队列、1 个 10-29 集群的 Binance 热钱包）
    在 2019–2022 年有 Tornado 存取记录；全量历史可用于新地址的离线匹配与"冻结前是否经过混币器"分析。
-4. **离线复算**：试用结束后，上述 CSV 仍可用 Python/pandas 读取，无需再调用 Dune。
+4. **合约归属**（contract_mapping）：我们冻结的 Ethereum 地址里 549 个是合约，其中
+   **49 个是 Tornado Cash 合约**（池子/路由），11 个 1inch、5 个 Uniswap、2 个 Lido——
+   发行方确实把「基础设施合约」本身列入了黑名单，而不只是个人地址。
+5. **离线复算**：试用结束后，上述 CSV 仍可用 Python/pandas 读取，无需再调用 Dune。
 
 ## 3. 数据质量与解释注意
 
