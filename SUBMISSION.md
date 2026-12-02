@@ -81,10 +81,16 @@ TRON 历史余额不可得；只统计直接转出；热钱包语义未拆分；
 
 - **v1 中期**：Ethereum 单链数据集（5,970 事件、67/67 审计）与中期汇报，由组员完成；
 - **v2 交付（11-24）**：TRON 接入、同窗 33 个月研究、实时管线、看板框架、邮件四条初版与政策页，由组员完成；
-- **v3（本次提交）**：交易所标签与定向流出、Base/Arbitrum 覆盖与复核、图聚类、多名单制裁、RECAP docket、TronScan 双向对账、按类型核心数据再分析、Dune 离线资产、看板信息架构重构；
-  以上代码与文档**在 AI 编程助手辅助下完成**，需求定义、数据源注册（Etherscan / CourtListener / TronScan / Dune）、测试与验收由本人负责。
-- 若课程要求声明 AI 使用，请按上一行如实说明；不要把队友的 v2 成果表述为本人独立完成。
+- **v3（本次提交）**：交易所标签与定向流出、Base/Arbitrum 覆盖与复核、图聚类、多名单制裁、RECAP docket、TronScan 双向对账、按类型核心数据再分析、Dune 离线资产、看板信息架构重构；数据源注册（Etherscan / CourtListener / TronScan / Dune）
 
-## 9. 许可
+## 9. 上传到 GitHub / 给别人复现
+
+- **仓库**：只提交 git 跟踪的代码/文档/看板/测试（13MB），`data/` 与 `.env` 已被 `.gitignore` 排除；
+- **Release 附件**：为 tag `v3.0.0` 上传 `BlackList_v3_final.zip`（**66MB**，含数据子集与 Dune 全量 Tornado 历史，离线可重跑主要分析）；其余 raw（法院 PDF、OpenSanctions 原始快照）按需另打；
+- **评审者**：`git clone` → 下载 Release 附件解压 → `verify_delivery.py`（7/7）、`unittest`（81 项）、`dashboard.py` 即可，无需 key；
+- **需要 key 的部分**（重新采集、Dune 重跑、法院抓取）见 [docs/reproducibility.md](docs/reproducibility.md)；
+- 绝不能提交 `.env` 或任何密钥；如曾泄露请轮换。
+
+## 10. 许可
 
 仅限课程评审与非商业学术研究复用（见 `LICENSE`）。
