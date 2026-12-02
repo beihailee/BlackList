@@ -14,6 +14,10 @@
 | `tornado_all_project_addresses.csv` | 2,291 | 0.44 MB | `export_tornado_all_project_addresses.sql` | 全部项目 Ethereum 地址（3,753 个冻结地址 + 种子）的 Tornado 交互原始记录 |
 | `tornado_full_history.csv` | 614,196 | 134 MB | `export_tornado_full_history.sql` | **Tornado Cash 全量存取记录**（2019-12 → 2026-11），可在试用结束后离线匹配任意地址 |
 | `contract_mapping.csv` | 549 | 0.05 MB | `export_contract_mapping.sql` | 项目 Ethereum 地址的合约归属：**549 个是合约**，涉及 54 个项目；其中 **Tornado Cash 49 个**、1inch 11、Uniswap 5、Lido 2 |
+| `seed_counterparty_labels.csv` | 2,526 | 0.19 MB | `export_seed_counterparty_labels.sql` | 202 个种子对手方的交易所充值标签与 Dune 标签：**2,352 个对手方是充值地址**（Revolut 523、Coinbase 338、Kraken 236、Bybit 180…），另有 174 个 Dune 标签（DEX 107、Custody 42、CEX 22） |
+| `cex_labels_ethereum.csv` | 441 | 0.03 MB | `export_cex_labels_ethereum.sql` | Dune 的 Ethereum 交易所地址表（比 `cex.addresses` 导出的 9,680 条更精简，可作交叉补充） |
+| `bridge_labels_ethereum.csv` | 128 | 0.01 MB | `export_bridge_labels_ethereum.sql` | Ethereum 跨链桥地址标签（128 条，含 0x、Hop、Across 等） |
+| `owner_details.csv` | 7,692 | 0.74 MB | `export_owner_details.sql` | Dune 标签项目元数据全量：名称、类别、国家、官网；**含诈骗/钓鱼类别**（如 `Fake adidasphase3.com`、`Social Engineering Scams`） |
 
 ## 2. 这些数据能支撑哪些分析
 
@@ -27,7 +31,9 @@
 4. **合约归属**（contract_mapping）：我们冻结的 Ethereum 地址里 549 个是合约，其中
    **49 个是 Tornado Cash 合约**（池子/路由），11 个 1inch、5 个 Uniswap、2 个 Lido——
    发行方确实把「基础设施合约」本身列入了黑名单，而不只是个人地址。
-5. **离线复算**：试用结束后，上述 CSV 仍可用 Python/pandas 读取，无需再调用 Dune。
+5. **对手方身份补充**（seed_counterparty_labels）：种子对手方里 **2,352 个是交易所充值地址**（Revolut 523、Coinbase 338、Kraken 236、Bybit 180、Crypto.com 172、WhiteBIT 137…），说明这些种子长期与零售用户/充值地址往来；另有 174 个 Dune 标签（DEX 107、托管 42、CEX 22、桥 1）。
+6. **诈骗/钓鱼标签**（owner_details）：7,692 个项目里包含 `Social Engineering Scams` 等类别，可离线给地址打"诈骗相关"标签。
+7. **离线复算**：试用结束后，上述 CSV 仍可用 Python/pandas 读取，无需再调用 Dune。
 
 ## 3. 数据质量与解释注意
 
@@ -47,7 +53,7 @@
 | `tron.transfers` | 表不存在 |
 | `tron.logs`（TRON 转账重建） | 单日 USDT Transfer ≈250 万条，扫描成本过高 |
 | `cex.deposit_addresses` 全量 | Ethereum 约 5,270 万行，无法整体导出；已导出与项目相关子集（`deposit_labels.csv`） |
-| `labels.owner_addresses` 全量 | 体量过大；只导出了项目地址子集 |
+| `labels.owner_addresses` 全量 | Ethereum 202 万 / Base 1,890 万 / Arbitrum 66 万行；尝试导出“有名称标签”时被 **HTTP 402 单次读取额度限制**拦下，只导出了项目地址子集与对手方子集 |
 | 跨链桥转账（bridge flows） | 未找到可用的 spell 表名，未导出 |
 | `dex.trades` 全量 | 体量大且与现有问题重叠度低，未导出 |
 
