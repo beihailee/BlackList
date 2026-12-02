@@ -333,7 +333,7 @@ function App() {
               {view === "overview" && (
                 <OverviewView data={data} onNavigate={navigate} onSearchAddress={openExplorerWith} />
               )}
-              {view === "data" && <DataView data={data} />}
+              {view === "data" && <DataView data={data} onSearchAddress={openExplorerWith} />}
               {view === "cross-chain" && <CrossChainView data={data} />}
               {view === "expansion" && <ExpansionView data={data} onSearchAddress={openExplorerWith} />}
               {view === "deep-dives" && (

@@ -1,7 +1,8 @@
 import { CheckCircle2, CircleAlert, Database, FileText, ShieldCheck } from "lucide-react"
 import { formatNumber, utc, type Overview } from "@/data"
+import { DataPanels } from "./DataPanels"
 
-export function DataView({ data }: { data: Overview }) {
+export function DataView({ data, onSearchAddress }: { data: Overview; onSearchAddress?: (addr: string) => void }) {
   const aligned = data.aligned_study
   const rolling = data.rolling_archive
   const expansion = data.expansion
@@ -170,6 +171,8 @@ export function DataView({ data }: { data: Overview }) {
         </div>
       </section>
 
+      <DataPanels data={data} onSearchAddress={onSearchAddress} />
+
       <section className="panel">
         <div className="panel-head">
           <div>
@@ -196,33 +199,6 @@ export function DataView({ data }: { data: Overview }) {
         </div>
       </section>
 
-      <section className="panel">
-        <div className="panel-head">
-          <div>
-            <h2>降级与警告</h2>
-            <p>缺失文件时看板按块降级并提示，不会补造数字。</p>
-          </div>
-          <div className="view-actions">
-            <span className={`pill-tag ${(expansion?.warnings.length ?? 0) > 0 ? "warn" : "ok"}`}>
-              {expansion?.warnings.length ?? 0} 项
-            </span>
-          </div>
-        </div>
-        <div className="panel-body">
-          {expansion && expansion.warnings.length > 0 ? (
-            <ul className="plain-list">
-              {expansion.warnings.map((warning) => (
-                <li key={warning}>{warning}</li>
-              ))}
-            </ul>
-          ) : (
-            <p className="muted">全部区块正常加载，没有降级项。</p>
-          )}
-          <p className="footnote">
-            研究层数据固定在同窗快照；实时层（滚动归档）只用于监测，不进入任何研究结论。
-          </p>
-        </div>
-      </section>
     </div>
   )
 }

@@ -32,7 +32,7 @@ v2 已经完成 Ethereum+TRON 的事件、同窗研究、实时采集、论文�
 
 ## 3. 看板（2026-12-02 重构为 8 个按研究流程组织的页面）
 
-- **信息架构重构**：导航改为「项目总貌 / 数据与验证 / 冻结规模与分布 / 冻结-解冻模式 / 资金流向与外部对照 / 实时监测 / 边界与政策 / 地址检索」，不再按 v2/v3 切块；新增 `OverviewView`（项目总貌）、`DataView`（数据与验证）、`PolicyView`（边界与政策），详见 `docs/dashboard-ia.md`。
+- **信息架构重构**：导航改为「项目总貌 / 数据与验证 / 冻结规模与分布 / 冻结-解冻模式 / 资金流向与外部对照 / 实时监测 / 边界与政策 / 地址检索」，不再按 v2/v3 切块；新增 `OverviewView`（项目总貌）、`DataView`（数据与验证）、`PolicyView`（边界与政策）；Phase 2 已把 L2/TRON/第二来源/TronScan/BlockSec 等验证面板迁入「数据与验证」页（`DataPanels.tsx` + `expansionShared.tsx`），详见 `docs/dashboard-ia.md`。
 - 原「链上扩展」页（`ExpansionView.tsx`）改名为「资金流向与外部对照」，保留 12 个面板：双链事件与截止余额、月度走势、TRON 重取、第二来源、标签覆盖与重叠、定向流出、窗口敏感性、TronScan 覆盖、多名单制裁、法院文书、转账图聚类、BlockSec 快照。
 - **总览页**新增「扩展层快照（2026-11）」面板（10 项指标 + 跳转），首页不再只有旧 KPI。
 - `/api/overview` 新增 `expansion` 字段（schema `evm_expansion_overview.v1`），由 `scripts/expansion_overview.py` 组装；**缺失文件按块降级 + warnings**，不插值不补造。
