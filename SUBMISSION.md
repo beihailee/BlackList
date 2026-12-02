@@ -56,7 +56,7 @@ python3 scripts/dashboard.py --port 8778    # 打开 http://127.0.0.1:8778
 ## 5. 数据说明
 
 - `data/` **不进入 git**，随数据包提供（与 v2 交付相同的策略）；
-- 本提交包含的数据子集：`recon/`（核心重建批次）、`observations/`（同窗/对齐/扩展层/实时归档）、`derived/`、`samples/`；
+- 本提交包含的数据子集：`recon/`（核心重建批次）、`observations/`（同窗/对齐/扩展层/实时归档）、`derived/`、`samples/`，以及看板路由需要的 `raw/exchange_labels/`（2MB）；
 - **不包含** `data/raw/`（RPC 原始响应、OFAC 快照、Dune 导出、法院 PDF 缓存，约 533MB）；如需从零重建，按 `DATASET.md` §5 与各文档的复现命令执行；
 - 所有研究数字锚定固定快照：SHA-256、execution ID、`generated/refreshed/data_as_of` 三段时间戳。
 
