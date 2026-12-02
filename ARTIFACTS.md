@@ -69,5 +69,5 @@ python3 scripts/dashboard.py --port 8778    # 离线看板
 | 解压后 | 686,296,382 bytes / 1,531 个文件 |
 | SHA-256 | `01867256f03c78f446845291fea9c74e7834165ad89664cee15d049937685e53` |
 | 构建命令 | `zip -r -q -y BlackList_v3_delivery.zip BlackList_v3 -x 'BlackList_v3/.git/*' -x 'BlackList_v3/.env' -x 'BlackList_v3/.venv/*' -x 'BlackList_v3/dashboard/node_modules/*' -x 'BlackList_v3/.scratch/*' -x 'BlackList_v3/.screenshots/*' -x '*/__pycache__/*' -x '*/.DS_Store'` |
-| 构建顺序 | 先打 tag `v3.1.0` 并生成 zip，再回填本节校验值；因此包内 `ARTIFACTS.md` 的校验值为待填状态，以仓库版本为准。 |
+| 构建顺序 | 先打 tag `v3.1.0` 并生成 zip，再回填本节校验值；包内 `ARTIFACTS.md` 是构建前快照，校验值以本表为准（zip 每次重建都会改变 sha256）。 |
 
