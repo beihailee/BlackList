@@ -141,10 +141,11 @@ export function ExpansionView({ data, onSearchAddress }: { data: Overview; onSea
     <div className="stack-lg">
       <header className="view-header">
         <div>
-          <h1>链上扩展：Base / Arbitrum USDC 与交易所标签</h1>
+          <h1>资金流向与外部对照</h1>
           <p>
-            2026-11 扩展层：Dune 导入的 Base / Arbitrum USDC 黑名单事件、2026-10-01 截止余额、
-            交易所热钱包标签覆盖与冻结前定向流出。与固定研究快照分离，缺失文件时按块降级而不是隐藏。
+            交易所标签与冻结前定向流出、按实体归因、解冻后资金去向、转账图聚类，以及 Base/Arbitrum 的
+            覆盖与双源复核、制裁多名单与法院文书的地址级匹配、TronScan 双向对账。研究层固定在同窗快照，
+            实时事件只进监测层。
           </p>
         </div>
         <div className="view-actions">

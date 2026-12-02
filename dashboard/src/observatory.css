@@ -1405,3 +1405,49 @@ code, .mono {
   .finding-cta { grid-column: 2; padding-top: 4px; }
   .timeline-step { grid-template-columns: 1fr; gap: 4px; }
 }
+
+/* === 项目全貌 / 新 IA 组件（2026-12-02） === */
+.finding-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.95rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-2, rgba(255, 255, 255, 0.55));
+  cursor: pointer;
+  transition: border-color 120ms ease, transform 120ms ease;
+}
+.finding-card:hover { border-color: var(--eth); transform: translateY(-1px); }
+.finding-card h3 { margin: 0; font-size: 0.9rem; line-height: 1.35; }
+.finding-card p { margin: 0; font-size: 0.78rem; color: var(--muted); line-height: 1.5; }
+.finding-number {
+  font-family: var(--mono, ui-monospace, monospace);
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: var(--eth);
+  letter-spacing: -0.02em;
+}
+.inline-link { display: inline-flex; align-items: center; gap: 0.15rem; font-size: 0.72rem; color: var(--eth); }
+.section-links { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.6rem; }
+.section-link {
+  display: flex; align-items: center; gap: 0.5rem;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid var(--line); border-radius: 10px;
+  background: transparent; cursor: pointer; text-align: left;
+  font: inherit; color: inherit;
+}
+.section-link:hover { border-color: var(--eth); }
+.section-link strong { flex: 1; font-size: 0.82rem; }
+.section-link .muted { font-size: 0.68rem; }
+.plain-list { margin: 0.2rem 0 0; padding-left: 1.1rem; display: grid; gap: 0.35rem; font-size: 0.8rem; color: var(--muted); }
+.plain-list li { line-height: 1.5; }
+.boundary-title { display: flex; align-items: center; gap: 0.35rem; margin: 0 0 0.2rem; font-size: 0.82rem; font-weight: 600; }
+.kv-row .small, .small { font-size: 0.7rem; }
+.kv-row .tabular { white-space: nowrap; }
+.clickable-row { cursor: pointer; }
+.clickable-row:hover td { background: rgba(0, 0, 0, 0.03); }
+.warn-text { display: flex; align-items: center; gap: 0.35rem; color: var(--warn); }
+@media (max-width: 900px) {
+  .section-links { grid-template-columns: 1fr; }
+}

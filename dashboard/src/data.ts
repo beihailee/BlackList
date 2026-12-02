@@ -283,6 +283,96 @@ export type SecondSourceChain = {
   second_sha256: string | null
 }
 
+export type CoreRelabeledTypeRow = {
+  type: string
+  rows?: number
+  addresses: number
+  amount_token: string
+  share: number | null
+  tokens?: Record<string, number>
+  still_frozen_rows?: number
+}
+
+export type CoreRelabeled = {
+  schema_version: string
+  generated_at_utc: string
+  addresses: number
+  d1: { total_token: string; by_type: CoreRelabeledTypeRow[] }
+  d2: { total_token: string; by_type: CoreRelabeledTypeRow[] }
+  persistence: {
+    by_type: {
+      type: string
+      addresses: number
+      still_frozen: number
+      still_frozen_share: number
+      with_unfreeze: number
+      median_days_to_unfreeze: number | null
+    }[]
+  }
+  batches: {
+    same_second: { multi_address_events: number; multi_address_event_share: number | null; multi_address_value_share: number | null }
+    same_utc_day: { multi_address_events: number; multi_address_event_share: number | null; multi_address_value_share: number | null }
+    freeze_events: number
+  }
+  ofac: {
+    matched_events: number
+    matched_value_token: string
+    matched_value_share: number | null
+    median_gap_days: number | null
+    gap_buckets: Record<string, number>
+    freeze_events: number
+  }
+  labeled_details: {
+    scam_or_hack_count: number
+    scam_or_hack_labeled: { address: string; name: string; category: string; freezes: number; first_freeze: string | null }[]
+    contract_projects: { project: string; addresses: number }[]
+  }
+  file: { path: string; sha256: string | null }
+}
+
+export type DuneDeepDive = {
+  schema_version: string
+  generated_at_utc: string
+  counterparty_attribution: {
+    cohorts: Record<string, {
+      counterparties: number
+      total_token: string
+      labeled_token: string
+      labeled_share: number | null
+      by_category: { category: string; amount_token: string; counterparties: number; share: number }[]
+      top_destinations: { name: string; amount_token: string; counterparties: number; share: number }[]
+    }>
+    label_sources: Record<string, number>
+  }
+  tornado_usage: {
+    matched_addresses: number
+    matched_eoa: number
+    matched_routers: number
+    summary: {
+      seeds: number
+      frozen_addresses: number
+      eoa_deposits: number
+      eoa_withdrawals: number
+      with_activity_after_2022_sanction: number
+      with_activity_after_2025_delisting: number
+      last_activity_within_90d_before_freeze: number
+      with_freeze_proxy: number
+      eoa_events_by_year: Record<string, number>
+    }
+    sanction_date: string
+    delisting_date: string
+  }
+  contract_and_scam_profile: {
+    contract_addresses: number
+    contract_projects: { project: string; addresses: number }[]
+    labeled_frozen_addresses: number
+    label_categories: { category: string; count: number }[]
+    scam_count: number
+  }
+  bridge_exposure: { bridge_labels: number; cohorts: Record<string, { amount_token: string; counterparties: number; share_of_cohort_outflow: number | null }>; top_bridges: unknown[] }
+  file: { path: string; sha256: string | null }
+}
+
 export type ExchangeDailyPoint = {
   day: number
   gross_token: string
@@ -643,6 +733,8 @@ export type Expansion = {
   post_unfreeze: PostUnfreeze | null
   l2_prefreeze: L2PreFreeze | null
   exchange_daily: ExchangeDaily | null
+  core_relabeled: CoreRelabeled | null
+  dune_deep_dive: DuneDeepDive | null
   deposit_labels: DepositLabels | null
   warnings: string[]
   sources: { path: string; present: boolean; sha256: string | null }[]

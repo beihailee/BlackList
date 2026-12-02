@@ -70,9 +70,9 @@ export function DeepDivesView({
     <div className="stack-lg">
       <header className="view-header">
         <div>
-          <h1>深度实证专题</h1>
+          <h1>冻结-解冻模式</h1>
           <p>
-            基于 Ethereum 6 年全周期归档基线（2020-06 至 2026-11，区块 10,274,701–26,404,630），按专题独立检验发行人机制、制裁响应、前序流出与合约绕过边界。
+            基于 Ethereum 6 年全周期基线（2020-06 至 2026-11）：批量聚类、双发行人协同、生存与解冻、按地址类型的冻结-解冻模式、制裁与法院匹配、tracker 差异。
           </p>
         </div>
         <LiquidSegment

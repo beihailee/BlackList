@@ -69,6 +69,8 @@ SEC = {
     "exchange_daily_meta": Path("data/observations/expansion/exchange_daily_series.meta.json"),
     "deposit_labels": Path("data/observations/expansion/deposit_labels.csv"),
     "deposit_labels_meta": Path("data/observations/expansion/deposit_labels.meta.json"),
+    "core_relabeled": Path("data/observations/expansion/core_relabeled.json"),
+    "dune_deep_dive": Path("data/observations/expansion/dune_deep_dive.json"),
     "aligned_events": Path("data/observations/aligned-study/events.csv"),
     "eth_block_times": Path("data/observations/expansion/ethereum_log_times.json"),
     "ethereum_logs": Path("data/observations/ethereum-study/ethereum-logs.json"),
@@ -900,6 +902,26 @@ def deposit_labels_block(root: Path) -> dict | None:
     }
 
 
+def core_relabeled_block(root: Path) -> dict | None:
+    """用 v3 标签重做的核心数据结果（D1/D2 类型拆分、持续性、批量金额权重、OFAC 金额）。"""
+    path = root / SEC["core_relabeled"]
+    data = _json(path)
+    if not data:
+        return None
+    return {**data, "file": {"path": str(SEC["core_relabeled"]),
+                             "sha256": sha256(path) if path.is_file() else None}}
+
+
+def dune_deep_dive_block(root: Path) -> dict | None:
+    """Dune 离线导出的深度分析（图聚类/混币器/合约/诈骗标签）。"""
+    path = root / SEC["dune_deep_dive"]
+    data = _json(path)
+    if not data:
+        return None
+    return {**data, "file": {"path": str(SEC["dune_deep_dive"]),
+                             "sha256": sha256(path) if path.is_file() else None}}
+
+
 def court_dockets_block(root: Path) -> dict | None:
     """Systematic RECAP docket enumeration plus address mining (C4)."""
     path = root / SEC["court_dockets"]
@@ -1017,6 +1039,8 @@ def build(root: Path | str = ROOT, *, use_cache: bool = True) -> dict:
     l2_prefreeze = l2_prefreeze_block(root)
     exchange_daily = exchange_daily_block(root)
     deposit_labels = deposit_labels_block(root)
+    core_relabeled = core_relabeled_block(root)
+    dune_deep_dive = dune_deep_dive_block(root)
     warnings = []
     for chain in CHAINS:
         block = chains[chain]
@@ -1055,6 +1079,12 @@ def build(root: Path | str = ROOT, *, use_cache: bool = True) -> dict:
     if deposit_labels is None:
         warnings.append("exchange labels: 未找到充值地址回导"
                         "（docs/dune-sql/deposit_label_export.sql）")
+    if core_relabeled is None:
+        warnings.append("core_relabeled: 未找到核心数据再分析结果"
+                        "（scripts/analyze_core_with_labels.py）")
+    if dune_deep_dive is None:
+        warnings.append("dune_deep_dive: 未找到 Dune 深度分析结果"
+                        "（scripts/analyze_dune_exports.py）")
     if outflow_sensitivity is None:
         warnings.append("outflows: 未找到窗口敏感性结果"
                         "（docs/dune-sql/outflow_window_sensitivity.sql + analyze_outflow_window_sensitivity.py）")
@@ -1104,6 +1134,8 @@ def build(root: Path | str = ROOT, *, use_cache: bool = True) -> dict:
         "l2_prefreeze": l2_prefreeze,
         "exchange_daily": exchange_daily,
         "deposit_labels": deposit_labels,
+        "core_relabeled": core_relabeled,
+        "dune_deep_dive": dune_deep_dive,
         "warnings": warnings,
         "sources": [
             {

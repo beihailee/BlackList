@@ -29,8 +29,8 @@ export function LiveAuditView({ data }: { data: Overview }) {
     <div className="stack-lg">
       <header className="view-header">
         <div>
-          <h1>实时同步与数据审计</h1>
-          <p>监控 Ethereum 与 TRON 独立采集进程，管理滚动全量归档与公开名单告警，并汇总项目全部验真证据与已知边界。</p>
+          <h1>实时监测</h1>
+          <p>监控 Ethereum 与 TRON 独立采集进程，管理滚动全量归档与公开名单告警；实时事件不进入研究结论（研究层固定在同窗快照）。</p>
         </div>
         <div className="view-actions">
           <a className="btn-outline" href="/merged-live-events.csv" download><ArrowDownToLine size={14} aria-hidden />滚动全量归档 CSV ({formatNumber(rolling?.total_events)})</a>

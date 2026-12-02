@@ -71,9 +71,9 @@ export function CrossChainView({ data }: { data: Overview }) {
     <div className="stack-lg">
       <header className="view-header">
         <div>
-          <h1>跨链同窗对比</h1>
+          <h1>冻结规模与分布</h1>
           <p>
-            严格对齐 33 个完整自然月（2024-01 至 2026-09 UTC），比较 Ethereum 与 TRON 上 USDT 的加黑趋势、销毁规模与期末余额。
+            严格对齐 33 个完整自然月（2024-01 至 2026-09 UTC）：加黑趋势、销毁规模、期末余额与截止余额；L2 与 TRON 的覆盖与验证细节见「数据与验证」。
           </p>
         </div>
         <div className="view-actions">

@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react"
 import { createRoot } from "react-dom/client"
 import {
-  Activity, ArrowDownToLine, BarChart3, CircleAlert, FileText, GitCompareArrows, Layers3, Menu, Moon, Network, RefreshCw,
-  Search, Sun, X,
+  Activity, ArrowDownToLine, BarChart3, CircleAlert, Database, FileText, GitCompareArrows, Layers3, Menu, Moon, Network,
+  RefreshCw, Scale, Search, Sun, X,
 } from "lucide-react"
 import { chains, type Overview } from "@/data"
 import { GlassStage } from "./components/LiquidControls"
@@ -12,15 +12,19 @@ import { ExpansionView } from "./views/ExpansionView"
 import { DeepDivesView, type DeepDiveTab } from "./views/DeepDivesView"
 import { ExplorerView } from "./views/ExplorerView"
 import { LiveAuditView } from "./views/LiveAuditView"
+import { DataView } from "./views/DataView"
+import { PolicyView } from "./views/PolicyView"
 import "./observatory.css"
 
 const NAV_ITEMS: { id: ViewId; label: string; icon: typeof BarChart3 }[] = [
-  { id: "overview", label: "总览", icon: BarChart3 },
-  { id: "cross-chain", label: "跨链对比", icon: GitCompareArrows },
-  { id: "expansion", label: "链上扩展", icon: Network },
-  { id: "deep-dives", label: "深度实证", icon: Layers3 },
+  { id: "overview", label: "项目总貌", icon: BarChart3 },
+  { id: "data", label: "数据与验证", icon: Database },
+  { id: "cross-chain", label: "冻结规模与分布", icon: GitCompareArrows },
+  { id: "deep-dives", label: "冻结-解冻模式", icon: Layers3 },
+  { id: "expansion", label: "资金流向与外部对照", icon: Network },
+  { id: "live-audit", label: "实时监测", icon: Activity },
+  { id: "policy", label: "边界与政策", icon: Scale },
   { id: "explorer", label: "地址检索", icon: Search },
-  { id: "live-audit", label: "实时与审计", icon: Activity },
 ]
 
 function parseHash(): ViewId {
@@ -329,6 +333,7 @@ function App() {
               {view === "overview" && (
                 <OverviewView data={data} onNavigate={navigate} onSearchAddress={openExplorerWith} />
               )}
+              {view === "data" && <DataView data={data} />}
               {view === "cross-chain" && <CrossChainView data={data} />}
               {view === "expansion" && <ExpansionView data={data} onSearchAddress={openExplorerWith} />}
               {view === "deep-dives" && (
@@ -346,6 +351,7 @@ function App() {
                 />
               )}
               {view === "live-audit" && <LiveAuditView data={data} />}
+              {view === "policy" && <PolicyView data={data} />}
             </GlassStage>
           )}
         </main>
