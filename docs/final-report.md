@@ -1,5 +1,7 @@
 # Observable Stablecoin Blacklist Events on Ethereum and TRON: Measurement, Survival, and Governance
 
+> **Draft (2026-12-02).** This Markdown/HTML edition has **not** been synchronized with the v3 extension layer; the IEEE LaTeX drafts (`final-report-ieee.tex`, `final-report-ieee-cn.tex`) contain the v3 section. Do not submit this edition.
+
 MSBD5017 Topic 8 · PENG Beining (21327035), CHANG Juxiao (21321562), LI Mingzheng (21263916) · HKUST
 
 ## Abstract

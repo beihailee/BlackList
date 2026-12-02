@@ -86,6 +86,23 @@ python3 scripts/dashboard.py --port 8778            # 看板「链上扩展」�
 
 复现扩展层的联网脚本与所需凭据见 `README.md` 的「快速入口」表与 `.env.example`。
 
+
+## 10. tag `v3.0.0` 之后的追加（2026-11-28 → 12-02）
+
+`v3.0.0` 之后又并入 10 个提交，扩展层从"有数"推进到"可解释、可答辩"：
+
+| 主题 | 内容 | 位置 |
+| --- | --- | --- |
+| 解冻后资金去向 | 515 个以太坊解冻事件、30 天窗：Van Loon 除名批次 8/90 地址转出 189.4 万 USDT，**95.87% 流向交易所、100% 进热钱包**，首次转出中位 **24.66h**；其他队列 1.78%（低于解冻前 7.68%） | `docs/post-unfreeze-flows.md`、`docs/dune-sql/post_unfreeze_outflows.sql` |
+| L2 冻结前转出 | 865 个 L2 冻结事件仅 6 个地址冻结前 30 天有转出（Base 3 / Arbitrum 3）；Base 1.49% 流向标签、Arbitrum 0% | 同上 |
+| 交易所实体归因 | 集群 30d 份额 47.03%（对照前 30 天 50.15%，−3.12pp）；Binance 热钱包 32.83%（对照 38.52%）、Kraken 充值 1.04%→2.90%、Bitfinex 热 5.23%→6.87% | `docs/exchange-outflow.md` §4、`exchange_outflow_by_entity.sql` |
+| 逐日曲线与充值地址身份 | 冻结前 60 天逐日流向；44 个被冻 EVM 地址本身即交易所充值地址（BlockFi 11 / Binance 9 / OKX 5 …） | `docs/exchange-outflow.md` §5 |
+| 两跳路径边界 | 3 个种子经 618 个中间地址可达 Binance 充值地址，但路径金额不可相加（重复计数），只报可达性 | `docs/dune-worklog.md` |
+| 数据源总览 | API、链×币×事件、匹配、聚类、实时/离线边界汇总 | `docs/data-sources-and-pipeline.md` |
+| 工程修复 | provenance 区分"生成/重算/数据截止"；`refresh_analysis.py` 一键重跑离线分析层；实时模式断点起点崩溃修复；时间戳 helper 并入 `recon/observation.py` | `README.md` §运行、`tests/test_refresh_analysis.py` |
+| 答辩图 | `fig5_l2_multichain_events.png`、`fig6_exchange_side.png` | `docs/figures/` |
+| 报告与测试 | 测试 **81 项**（此前 71）；IEEE 中英文报告同步 v3 内容，标记为**草稿**（非提交版） | `docs/final-report-ieee.tex`、`docs/final-report-ieee-cn.tex` |
+
 ## 9. 结构性边界（v3 未解决、也不打算硬补）
 
 1. TRON 任意历史区块余额不可得（公开节点只执行最新状态）；

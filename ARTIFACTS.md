@@ -51,3 +51,22 @@ python3 scripts/dashboard.py --port 8778    # 离线看板
 - 当前工作版本是 **`pj/BlackList_v3/`**（git 工作树，tag `v3.0.0`）：在 v2 交付内容之上增加扩展层（Base/Arbitrum 事件与截止余额、交易所标签、冻结前定向流出、窗口敏感性、多名单制裁、法院 docket、tracker 对账、转账图聚类）与看板「链上扩展」页。
 - 上面登记的 `BlackList_最终交付版.zip`（76,827,872 bytes，sha256 `2bff36f8…`）**保持原样**，是 v2 的冻结快照；v3 的变更清单与验证命令见 [docs/v3-changelog.md](docs/v3-changelog.md)。
 - `data/` 仍不入库；v3 新增的观测产物在 `data/observations/expansion/`、`data/raw/{exchange_labels,sanctions,courtlistener}/`。
+
+## v3.1.0 交付包（2026-12-02）
+
+- 目录：`pj/BlackList_v3/`（git 工作树，tag `v3.1.0`）；在 `v3.0.0` 基础上并入解冻后资金去向、L2 冻结前转出、交易所实体归因、逐日曲线、provenance/刷新修复与两张答辩图，并把 v3 内容同步进 IEEE 中英文报告（**草稿**）。
+- 交付包：`pj/BlackList_v3_delivery.zip`
+  - 大小 / SHA-256：见下方"校验"（构建后回填）。
+  - 内容：仓库快照（代码、配置、文档、报告 PDF、看板源码与构建产物、测试）+ `data/`（`observations/`、`recon/`、`derived/`、`samples/`、`raw/` 中的扩展层缓存），不含 `.git/`、`.env`、`.venv/`、`dashboard/node_modules/`。
+- 恢复与验收：解压后 `cd BlackList_v3 && python3 scripts/verify_delivery.py`（7/7 PASS）、`python3 -m unittest discover -s tests -v`（81 项）。
+- `BlackList_最终交付版.zip`（v2，76,827,872 bytes，sha256 `2bff36f8…`）仍保持原样，不受 v3 影响。
+
+### 校验
+
+| 项 | 值 |
+| --- | --- |
+| 文件 | `BlackList_v3_delivery.zip` |
+| 大小 | 待构建 |
+| SHA-256 | 待构建 |
+| 构建命令 | `zip -r … -x '.git/*' -x '.env' -x '.venv/*' -x 'dashboard/node_modules/*' …` |
+

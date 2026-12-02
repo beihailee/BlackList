@@ -35,7 +35,7 @@ MSBD5017 Topic 8 研究 Ethereum 和 TRON 上可观测的稳定币黑名单事�
 | 启动实时看板 | 双击 `启动审核看板.command`，或运行 `python3 scripts/dashboard.py --live --port 8778 --open` |
 | 离线快照浏览 | 运行 `python3 scripts/dashboard.py --port 8778`，打开 <http://127.0.0.1:8778> |
 | 检查交付数据（离线，Python 3.10+ 标准库） | `python3 scripts/verify_delivery.py` |
-| 运行单元测试（离线，Python 3.10+ 标准库） | `python3 -m unittest discover -s tests -v`（**71 项测试**，数据齐备时全部执行） |
+| 运行单元测试（离线，Python 3.10+ 标准库） | `python3 -m unittest discover -s tests -v`（**81 项测试**，数据齐备时全部执行） |
 | 复现论文统计与聚类/追踪器审计（离线，Python 3.10+ 标准库） | `python3 scripts/compute_revision_stats.py` · `python3 scripts/analyze_clusters_and_discrepancies.py` |
 | 重绘论文图表（离线，需 `matplotlib`、`numpy`） | `python3 scripts/generate_paper_figures.py --lang both` |
 | 可选联网复核与重抓（需公网 RPC 端点） | `python3 scripts/verify_delivery.py --online` · `scripts/analyze_contract_targets.py` · `scripts/analyze_ofac_outflows.py` · `scripts/analyze_high_impact_outflows.py` |
