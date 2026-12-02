@@ -574,6 +574,9 @@ def exchange_entities_block(root: Path) -> dict | None:
     gross_prior: dict[tuple[str, str, str], int] = defaultdict(int)
     labeled: dict[tuple[str, str, str], dict] = defaultdict(
         lambda: {"1d": 0, "7d": 0, "30d": 0, "prior": 0, "tx": 0, "subjects": set()})
+    # 与 labeled 同结构，但只累计「种子不是 Binance 热钱包」的行，供剔除热钱包口径使用
+    labeled_ex: dict[tuple[str, str, str], dict] = defaultdict(
+        lambda: {"30d": 0, "prior": 0})
     for row in rows:
         cohort = row["cohort"]
         subject = (row["subject"] or "").lower()
@@ -589,6 +592,9 @@ def exchange_entities_block(root: Path) -> dict | None:
         bucket["prior"] += int(row["labeled_prior30d_raw"] or 0)
         bucket["tx"] += int(row["labeled_tx_count"] or 0)
         bucket["subjects"].add(subject)
+        if subject != HOT_WALLET:
+            labeled_ex[(cohort, row["cex_name"], row["label_type"])]["30d"] += int(row["labeled_30d_raw"] or 0)
+            labeled_ex[(cohort, row["cex_name"], row["label_type"])]["prior"] += int(row["labeled_prior30d_raw"] or 0)
 
     def cohort_totals(cohort: str, exclude_hot: bool) -> tuple[int, int]:
         total30 = sum(value for (name, subject, _), value in gross30.items()
@@ -625,9 +631,12 @@ def exchange_entities_block(root: Path) -> dict | None:
         entities.sort(key=lambda item: -float(item["labeled_30d_token"]))
         labeled30 = sum(float(item["labeled_30d_token"]) for item in entities)
         labeled_prior = sum(float(item["labeled_prior30d_token"]) for item in entities)
-        labeled30_ex = sum(float(item["labeled_30d_token"]) for item in entities if not item["only_hot_wallet_subject"])
-        labeled_prior_ex = sum(float(item["labeled_prior30d_token"]) for item in entities
-                               if not item["only_hot_wallet_subject"])
+        labeled30_ex = sum(
+            bucket["30d"] for (name, _cex, _kind), bucket in labeled_ex.items() if name == cohort
+        ) / 10**DEFAULT_DECIMALS
+        labeled_prior_ex = sum(
+            bucket["prior"] for (name, _cex, _kind), bucket in labeled_ex.items() if name == cohort
+        ) / 10**DEFAULT_DECIMALS
         kind_totals: dict[str, float] = defaultdict(float)
         for item in entities:
             kind_totals[item["label_type"]] += float(item["labeled_30d_token"])
