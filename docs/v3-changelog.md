@@ -99,7 +99,7 @@ python3 scripts/dashboard.py --port 8778            # 看板「链上扩展」�
 | 逐日曲线与充值地址身份 | 冻结前 60 天逐日流向；44 个被冻 EVM 地址本身即交易所充值地址（BlockFi 11 / Binance 9 / OKX 5 …） | `docs/exchange-outflow.md` §5 |
 | 两跳路径边界 | 3 个种子经 618 个中间地址可达 Binance 充值地址，但路径金额不可相加（重复计数），只报可达性 | `docs/dune-worklog.md` |
 | 数据源总览 | API、链×币×事件、匹配、聚类、实时/离线边界汇总 | `docs/data-sources-and-pipeline.md` |
-| 工程修复 | provenance 区分"生成/重算/数据截止"；`refresh_analysis.py` 一键重跑离线分析层；实时模式断点起点崩溃修复；时间戳 helper 并入 `recon/observation.py` | `README.md` §运行、`tests/test_refresh_analysis.py` |
+| 工程修复 | provenance 区分"生成/重算/数据截止"；`verify_analysis.py` 一键重跑离线分析（验证可复现，不引入新事件）；实时模式断点起点崩溃修复；时间戳 helper 并入 `recon/observation.py` | `README.md` §运行、`tests/test_verify_analysis.py` |
 | 答辩图 | `fig5_l2_multichain_events.png`、`fig6_exchange_side.png` | `docs/figures/` |
 | 报告与测试 | 测试 **81 项**（此前 71）；IEEE 中英文报告同步 v3 内容，标记为**草稿**（非提交版） | `docs/final-report-ieee.tex`、`docs/final-report-ieee-cn.tex` |
 

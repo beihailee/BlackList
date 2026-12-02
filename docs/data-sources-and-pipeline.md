@@ -101,7 +101,7 @@ dashboard.py --live
 
 - **看板读取**：`/api/overview` 每次请求调用 `build_merged(write=False)`，把归档快照与实时输出**在内存里**合并；`/merged-live-events.csv` 同样动态生成。所以不跑归档也能看到新事件。
 - **落盘**：`merge_live_archive.py --write` 才会更新 `archive/merged_events.csv` 与 `rolling_checkpoint.json`（16,496 条 / live 275）。
-- **分析层**：`refresh_analysis.py` 离线重跑 7 步（归档→聚类→制裁→tracker→图聚类→敏感性→overview），**不随实时自动更新**；联网步骤（RPC 扫描、CourtListener、TronScan、OpenSanctions、Dune）自动跳过并列出。
+- **研究层（固定）**：分析结论锚定在同窗（2024-01-01 → 2026-10-01），**不随实时事件更新**；`verify_analysis.py` 只用固定快照重跑 7 步（聚类→制裁→tracker→图聚类→敏感性→overview）做可复现性检查，联网步骤自动跳过并列出。
 - **时间戳**：`generated_at_utc`（首次生成）/ `refreshed_at_utc`（重算）/ `data_as_of_utc`（输入数据截至）。
 
 ## 8. 离线边界（必须写进报告）
@@ -112,7 +112,7 @@ dashboard.py --live
 4. **Base 第二来源是抽样**（免费 RPC 区间限制），Arbitrum 才是全量双源。
 5. **定向流出只算直接转出**，不含间接路径；热钱包语义未拆分。
 6. **实时依赖**：机器常开 + 外网 + 免费额度（drpc 100 区块/次、TronGrid events 易 429）；不是公开服务。
-7. **live 事件不进分析层**：新冻结地址不会被自动算进聚类/标签覆盖/制裁命中，除非手动 `refresh_analysis.py`（且分析输入仍是固定快照，结果不会变）。
+7. **live 事件不进研究层（设计约定）**：新冻结地址只进滚动归档与监测视图，不进入聚类/标签覆盖/制裁命中等研究结论；研究数字固定在同窗快照。
 
 ## 9. 常用命令
 
@@ -121,7 +121,7 @@ cd BlackList_v3
 python3 scripts/dashboard.py --port 8778                  # 离线看板
 python3 scripts/dashboard.py --live --port 8778 --open     # 实时采集 + 看板
 python3 scripts/merge_live_archive.py --write              # 实时事件落盘到归档
-python3 scripts/refresh_analysis.py                        # 离线分析层一键重算
+python3 scripts/verify_analysis.py                         # 验证研究层可复现（不改数据）
 python3 scripts/verify_delivery.py                         # 交付核验（7/7）
 python3 -m unittest discover -s tests                      # 77 项测试
 ```

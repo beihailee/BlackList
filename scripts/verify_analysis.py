@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
-"""Refresh the offline analysis layer in dependency order.
+"""Verify the fixed study layer: re-run every offline analysis from pinned inputs.
 
-The dashboard's event layer is updated live by ``monitor_ethereum.py`` /
-``monitor_tron.py``, but every analysis below is a fixed artefact: cluster
-audit, sanctions matching, tracker reconciliation, transfer-graph clustering
-and outflow-window sensitivity. This script re-runs those **offline** steps in
-order, records before/after SHA-256 so identical results are visible, and
-rebuilds ``expansion/overview.json`` for the dashboard.
+Design contract: the research conclusions are frozen on the aligned study window
+(2024-01-01 → 2026-10-01). The live pipeline (``monitor_ethereum.py`` /
+``monitor_tron.py``) only collects *new events* for monitoring; those events never
+enter these analyses. So this script is a **reproducibility check**, not an
+incremental refresh: it re-runs the offline steps in dependency order from the
+same pinned inputs, records before/after SHA-256 (and a stamp-free diff so a
+timestamp-only change is visible), and rebuilds ``expansion/overview.json`` so the
+dashboard matches the code.
 
 Network-only steps (issuer RPC scans, CourtListener, TronScan snapshot, Dune
 executions, contract-target audit) are intentionally not included; they are
@@ -14,10 +16,10 @@ listed in the report as skipped so the boundary is explicit.
 
 Usage::
 
-    python3 scripts/refresh_analysis.py                # merge + all offline steps
-    python3 scripts/refresh_analysis.py --dry-run      # show the plan only
-    python3 scripts/refresh_analysis.py --skip-merge
-    python3 scripts/refresh_analysis.py --only sanctions,tracker
+    python3 scripts/verify_analysis.py                 # merge + all offline steps
+    python3 scripts/verify_analysis.py --dry-run       # show the plan only
+    python3 scripts/verify_analysis.py --skip-merge
+    python3 scripts/verify_analysis.py --only sanctions,tracker
 """
 from __future__ import annotations
 
@@ -31,7 +33,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-REPORT = ROOT / "data/observations/expansion/refresh_report.json"
+REPORT = ROOT / "data/observations/expansion/verify_report.json"
 GRAPH_EXCLUDE_SEEDS = "0x28c6c06298d514db089934071355e5743bf21d60"
 STAMP_KEYS = {"generated_at_utc", "refreshed_at_utc", "data_as_of_utc", "data_as_of_by_chain"}
 
@@ -247,7 +249,7 @@ def run_step(step: Step, dry_run: bool, timeout: int) -> dict:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--only", default="", help="只跑指定步骤（逗号分隔）")
+    parser.add_argument("--only", default="", help="只验证指定步骤（逗号分隔）")
     parser.add_argument("--skip", default="", help="跳过指定步骤（逗号分隔）")
     parser.add_argument("--skip-merge", action="store_true", help="不合并实时事件，只重算分析")
     parser.add_argument("--dry-run", action="store_true", help="只打印计划，不执行")
@@ -260,7 +262,7 @@ def main(argv: list[str] | None = None) -> int:
         steps = [step for step in steps if step.name != "merge"]
     steps = select_steps(steps, args.only, args.skip)
 
-    print(f"刷新离线分析层（{len(steps)} 步）")
+    print(f"验证固定研究层（{len(steps)} 步；不引入新事件）")
     results = []
     failed = 0
     for step in steps:

@@ -113,7 +113,7 @@ python3 scripts/expansion_overview.py --summary
 每个分析块带三个时间字段，含义不同：
 
 - `generated_at_utc`：该分析**首次生成**的时间（报告口径的溯源），刷新不覆盖；
-- `refreshed_at_utc`：最近一次**重算**时间（`refresh_analysis.py` 写入）；
+- `refreshed_at_utc`：最近一次**复现运行**时间（`verify_analysis.py` 写入，不改变数据）；
 - `data_as_of_utc`：输入数据**实际覆盖到**的最后事件时间（如制裁匹配 2026-09-30、图聚类 2026-10-29）。
 
 看板在这四块（制裁匹配、TronScan 覆盖、转账图聚类、窗口敏感性）的脚注里显示「数据截至 … · 重算于 …」；
