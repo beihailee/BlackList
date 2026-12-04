@@ -113,3 +113,18 @@ python3 scripts/dashboard.py --port 8778            # 看板「链上扩展」�
 5. 图聚类只做一跳共同对手方，且实体标注只覆盖被 OpenSanctions 收录的地址；
 6. 同窗 33 个月数据是复核重建（provenance 需在报告中声明）；
 7. 原 67 项审计需 `data/raw/`（未随包分发）。
+
+## 11. v3.2.0（2026-12-04）
+
+在 `v3.1.0` 之后又并入 15 个提交，并统一了交付包与版本口径：
+
+| 主题 | 内容 |
+| --- | --- |
+| 口径纠错 | 修正「剔除 Binance 热钱包种子」的交易所份额聚合 bug：30 天 **89.79% → 15.62%**（对照 17.22%），写入 `docs/exchange-outflow.md` §9 |
+| 核心数据再分析 | 用 v3 标签资产重做 v1/v2 核心数据：D1 **97.73%** / D2 **99.39%** 在 EOA；交易所充值地址 D1 0.03% / D2 0.00%；Tornado 合约 **48/49 解冻、中位 959 天**；同日批量覆盖 **94.0%** 的 D1 金额；OFAC 匹配事件 D1 仅 0.012% |
+| Dune 离线深度分析 | 10 个导出（136MB）：35 个地址命中 Tornado、**16 个在 2022 制裁后仍有活动**、2026 年 119 次事件；41,584 个对手方中 **82.47% 金额无法归因**；549 个合约含 **49 个 Tornado** |
+| L2 跨链发现 | Base/Arbitrum 地址约 **97–98%** 与 Ethereum 冻结地址重叠，**57%** 在 Ethereum 冻结后 1 小时内完成 |
+| 看板重构 | 8 页信息架构（项目总貌/数据与验证/冻结规模与分布/冻结-解冻模式/资金流向与外部对照/实时监测/边界与政策/地址检索），去重与共享组件 |
+| 工程 | `refresh_analysis.py` → `verify_analysis.py`（验证可复现，默认不写归档）；新增 `analyze_core_with_labels.py`、`analyze_dune_exports.py` |
+| 交付 | 新增 `SUBMISSION.md`、`docs/reproducibility.md`、`docs/dashboard-ia.md`；三个交付包（final/code/full）；tag `v3.2.0` |
+

@@ -52,22 +52,25 @@ python3 scripts/dashboard.py --port 8778    # 离线看板
 - 上面登记的 `BlackList_最终交付版.zip`（76,827,872 bytes，sha256 `2bff36f8…`）**保持原样**，是 v2 的冻结快照；v3 的变更清单与验证命令见 [docs/v3-changelog.md](docs/v3-changelog.md)。
 - `data/` 仍不入库；v3 新增的观测产物在 `data/observations/expansion/`、`data/raw/{exchange_labels,sanctions,courtlistener}/`。
 
-## v3.1.0 交付包（2026-12-02）
+## v3.2.0 交付包（2026-12-04）
 
-- 目录：`pj/BlackList_v3/`（git 工作树，tag `v3.1.0`）；在 `v3.0.0` 基础上并入解冻后资金去向、L2 冻结前转出、交易所实体归因、逐日曲线、provenance/刷新修复与两张答辩图，并把 v3 内容同步进 IEEE 中英文报告（**草稿**）。
-- 交付包：`pj/BlackList_v3_delivery.zip`（186,822,190 bytes，sha256 `01867256…5e53`）
-  - 内容：仓库快照（代码、配置、文档、报告 PDF、看板源码与构建产物、测试）+ `data/`（`observations/`、`recon/`、`derived/`、`samples/`、`raw/` 中的扩展层缓存），1,531 个文件、解压 686,296,382 bytes；不含 `.git/`、`.env/`、`.venv/`、`dashboard/node_modules/`。
-- 恢复与验收：解压后 `cd BlackList_v3 && python3 scripts/verify_delivery.py`（7/7 PASS）、`python3 -m unittest discover -s tests -v`（81 项）。
-- `BlackList_最终交付版.zip`（v2，76,827,872 bytes，sha256 `2bff36f8…`）仍保持原样，不受 v3 影响。
+- 目录 / 版本：`pj/BlackList_v3/`，tag **`v3.2.0`**（在 `v3.0.0`、`v3.1.0` 之上并入看板 8 页重构、核心数据再分析、Dune 离线深度分析、`89.79% → 15.62%` 口径修正、`verify_analysis.py` 更名与 SUBMISSION/可复现文档）。
+- 三个包（均不含 `.git/`、`.env`、`.venv/`、`dashboard/node_modules/`、缓存）：
 
-### 校验
+| 包 | 用途 | 大小 | SHA-256 |
+| --- | --- | ---: | --- |
+| `BlackList_v3_final.zip` | 交作业/评审（代码+文档+看板 dist+81 测试+数据子集，**不含 IEEE 论文草稿**） | 构建后回填 | 构建后回填 |
+| `BlackList_v3_code.zip` | 仅 git 跟踪的代码/文档/看板/测试（不含数据） | 构建后回填 | 构建后回填 |
+| `BlackList_v3_full.zip` | 完整复现（含完整 `data/raw/`，供队友/深度复核） | 构建后回填 | 构建后回填 |
 
-| 项 | 值 |
-| --- | --- |
-| 文件 | `pj/BlackList_v3_delivery.zip` |
-| 大小 | 186,822,190 bytes（约 178 MiB） |
-| 解压后 | 686,296,382 bytes / 1,531 个文件 |
-| SHA-256 | `01867256f03c78f446845291fea9c74e7834165ad89664cee15d049937685e53` |
-| 构建命令 | `zip -r -q -y BlackList_v3_delivery.zip BlackList_v3 -x 'BlackList_v3/.git/*' -x 'BlackList_v3/.env' -x 'BlackList_v3/.venv/*' -x 'BlackList_v3/dashboard/node_modules/*' -x 'BlackList_v3/.scratch/*' -x 'BlackList_v3/.screenshots/*' -x '*/__pycache__/*' -x '*/.DS_Store'` |
-| 构建顺序 | 先打 tag `v3.1.0` 并生成 zip，再回填本节校验值；包内 `ARTIFACTS.md` 是构建前快照，校验值以本表为准（zip 每次重建都会改变 sha256）。 |
+- 恢复与验收（final 包解压后）：
+  ```bash
+  cd BlackList_v3
+  python3 scripts/verify_delivery.py        # 7/7 PASS
+  python3 -m unittest discover -s tests     # 81 项通过
+  python3 scripts/dashboard.py --port 8778  # 8 个页面
+  ```
+- IEEE 论文（`docs/final-report-ieee*.pdf/tex`）为组内草稿，**不随 final/code 包分发**；看板「报告」链接指向 `docs/final-report.html`（v2 报告）。
+- `BlackList_最终交付版.zip`（v2，76,827,872 bytes，sha256 `2bff36f8…`）保持原样，不受 v3 影响。
+- 构建说明：包内 `ARTIFACTS.md` 是构建前快照，校验值以本表与发布页为准（zip 重建会改变 sha256）。
 

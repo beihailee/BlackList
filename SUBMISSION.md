@@ -2,7 +2,7 @@
 
 项目：**Observable Stablecoin Blacklist Events — Measurement, Persistence and Boundaries**
 课程：HKUST MSBD 5017 Topic 8 · PENG Beining / CHANG Juxiao / LI Mingzheng
-版本：**BlackList_v3**（`v3.0.0`，在 v2 交付基础上完成 feedback 后的改进）
+版本：**BlackList_v3**（tag `v3.2.0`，在 v2 交付基础上完成 feedback 后的改进）
 
 ---
 
@@ -58,7 +58,8 @@ python3 scripts/dashboard.py --port 8778    # 打开 http://127.0.0.1:8778
 - `data/` **不进入 git**，随数据包提供（与 v2 交付相同的策略）；
 - 本提交包含的数据子集：`recon/`（核心重建批次）、`observations/`（同窗/对齐/扩展层/实时归档）、`derived/`、`samples/`，以及看板路由需要的 `raw/exchange_labels/`（2MB）；
 - **不包含** `data/raw/`（RPC 原始响应、OFAC 快照、Dune 导出、法院 PDF 缓存，约 533MB）；如需从零重建，按 `DATASET.md` §5 与各文档的复现命令执行；
-- 所有研究数字锚定固定快照：SHA-256、execution ID、`generated/refreshed/data_as_of` 三段时间戳。
+- 所有研究数字锚定固定快照：SHA-256、execution ID、`generated/refreshed/data_as_of` 三段时间戳；
+- **IEEE 论文（`docs/final-report-ieee*.pdf/tex`）是组内草稿，不随提交包分发**；看板「报告」链接指向的是 v2 的 `docs/final-report.html`。
 
 ## 6. 回应 feedback 的对照
 
@@ -77,7 +78,7 @@ python3 scripts/dashboard.py --port 8778    # 打开 http://127.0.0.1:8778
 TRON 历史余额不可得；只统计直接转出；热钱包语义未拆分；Base 第二来源为抽样；标签只到地址级、无用户身份；
 法院仅覆盖 RECAP；混币器使用 ≠ 违法；研究窗口固定（2024-01 → 2026-10），实时事件不进入研究结论。
 
-## 8. 团队分工与 AI 使用声明
+## 8. 团队分工
 
 - **v1 中期**：Ethereum 单链数据集（5,970 事件、67/67 审计）与中期汇报，由组员完成；
 - **v2 交付（11-24）**：TRON 接入、同窗 33 个月研究、实时管线、看板框架、邮件四条初版与政策页，由组员完成；
@@ -86,7 +87,7 @@ TRON 历史余额不可得；只统计直接转出；热钱包语义未拆分；
 ## 9. 上传到 GitHub / 给别人复现
 
 - **仓库**：只提交 git 跟踪的代码/文档/看板/测试（13MB），`data/` 与 `.env` 已被 `.gitignore` 排除；
-- **Release 附件**：为 tag `v3.0.0` 上传 `BlackList_v3_final.zip`（**66MB**，含数据子集与 Dune 全量 Tornado 历史，离线可重跑主要分析）；其余 raw（法院 PDF、OpenSanctions 原始快照）按需另打；
+- **Release 附件**：为 tag `v3.2.0` 上传 `BlackList_v3_final.zip`（**约 61MB**，含数据子集与 Dune 全量 Tornado 历史，离线可重跑主要分析）；另可上传 `BlackList_v3_full.zip`（约 142MB，含完整 `data/raw/`）与 `BlackList_v3_code.zip`（约 8MB，仅代码）；IEEE 论文草稿不随包分发；
 - **评审者**：`git clone` → 下载 Release 附件解压 → `verify_delivery.py`（7/7）、`unittest`（81 项）、`dashboard.py` 即可，无需 key；
 - **需要 key 的部分**（重新采集、Dune 重跑、法院抓取）见 [docs/reproducibility.md](docs/reproducibility.md)；
 - 绝不能提交 `.env` 或任何密钥；如曾泄露请轮换。
