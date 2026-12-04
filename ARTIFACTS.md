@@ -59,9 +59,9 @@ python3 scripts/dashboard.py --port 8778    # 离线看板
 
 | 包 | 用途 | 大小 | SHA-256 |
 | --- | --- | ---: | --- |
-| `BlackList_v3_final.zip` | 交作业/评审（代码+文档+看板 dist+81 测试+数据子集，**不含 IEEE 论文草稿**） | 构建后回填 | 构建后回填 |
-| `BlackList_v3_code.zip` | 仅 git 跟踪的代码/文档/看板/测试（不含数据） | 构建后回填 | 构建后回填 |
-| `BlackList_v3_full.zip` | 完整复现（含完整 `data/raw/`，供队友/深度复核） | 构建后回填 | 构建后回填 |
+| `BlackList_v3_final.zip` | 交作业/评审（代码+文档+看板 dist+81 测试+数据子集，**不含 IEEE 论文草稿**） | 64,352,370 bytes | `52564f4b01ae7e5b766ee560f6a12492d7a196e8e5e4542173b27db3c0e7d29f` |
+| `BlackList_v3_code.zip` | 仅 git 跟踪的代码/文档/看板/测试（不含数据） | 6,217,091 bytes | `15ca0c517d9e601b8dad65619830b162d208fd46e103a135cd99160e3ed9c42e` |
+| `BlackList_v3_full.zip` | 完整复现（含完整 `data/raw/`，供队友/深度复核） | 146,883,418 bytes | `42e6607a2277575794e1ded749ee52ea733dbcd76922d2092ce3f80a67618c98` |
 
 - 恢复与验收（final 包解压后）：
   ```bash
@@ -72,5 +72,6 @@ python3 scripts/dashboard.py --port 8778    # 离线看板
   ```
 - IEEE 论文（`docs/final-report-ieee*.pdf/tex`）为组内草稿，**不随 final/code 包分发**；看板「报告」链接指向 `docs/final-report.html`（v2 报告）。
 - `BlackList_最终交付版.zip`（v2，76,827,872 bytes，sha256 `2bff36f8…`）保持原样，不受 v3 影响。
+- 包差异：final 排除 `data/raw/courtlistener/`（29MB）与 `data/raw/sanctions/*.ftm.json`（366MB）；full 包含全部 raw；code 包无数据。
 - 构建说明：包内 `ARTIFACTS.md` 是构建前快照，校验值以本表与发布页为准（zip 重建会改变 sha256）。
 

@@ -87,7 +87,7 @@ TRON 历史余额不可得；只统计直接转出；热钱包语义未拆分；
 ## 9. 上传到 GitHub / 给别人复现
 
 - **仓库**：只提交 git 跟踪的代码/文档/看板/测试（13MB），`data/` 与 `.env` 已被 `.gitignore` 排除；
-- **Release 附件**：为 tag `v3.2.0` 上传 `BlackList_v3_final.zip`（**约 61MB**，含数据子集与 Dune 全量 Tornado 历史，离线可重跑主要分析）；另可上传 `BlackList_v3_full.zip`（约 142MB，含完整 `data/raw/`）与 `BlackList_v3_code.zip`（约 8MB，仅代码）；IEEE 论文草稿不随包分发；
+- **Release 附件**：为 tag `v3.2.0` 上传 `BlackList_v3_final.zip`（**约 64 MB**，含数据子集与 Dune 全量 Tornado 历史，离线可重跑主要分析）；另可上传 `BlackList_v3_full.zip`（约 147 MB，含完整 `data/raw/`）与 `BlackList_v3_code.zip`（约 6 MB，仅代码）；IEEE 论文草稿不随包分发；
 - **评审者**：`git clone` → 下载 Release 附件解压 → `verify_delivery.py`（7/7）、`unittest`（81 项）、`dashboard.py` 即可，无需 key；
 - **需要 key 的部分**（重新采集、Dune 重跑、法院抓取）见 [docs/reproducibility.md](docs/reproducibility.md)；
 - 绝不能提交 `.env` 或任何密钥；如曾泄露请轮换。
