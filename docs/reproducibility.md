@@ -16,7 +16,7 @@
 
 ### 2.1 仓库（git）
 
-只提交 git 跟踪的内容（当前 270 个文件、13MB）：
+只提交 git 跟踪的内容（当前 242 个文件、约 10MB）：
 
 ```
 scripts/  docs/  tests/  dashboard/（源码 + dist）  config/  *.md  .env.example  .githooks/

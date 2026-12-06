@@ -143,7 +143,6 @@ STATIC = {
     ),
     "/docs/exchange-outflow.md": ("docs/exchange-outflow.md", "text/plain; charset=utf-8"),
     "/docs/tron-grid-verification.md": ("docs/tron-grid-verification.md", "text/plain; charset=utf-8"),
-    "/docs/dune-worklog.md": ("docs/dune-worklog.md", "text/plain; charset=utf-8"),
 }
 
 for document in ("study-scope.md", "definitions.md", "validation-table.md",

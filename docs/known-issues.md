@@ -24,7 +24,7 @@ G-01 已于 2026-11-17 关闭；G-02 已于 2026-11-18 关闭。保留行号以�
 | --- | --- | --- | --- | --- |
 | G-01 | 人工签署（**2026-11-17 已关闭**） | 26 行分层抽样由 `pbn` 签署，26/26 `match`；`check_signoff.py --validate` 退出码 0；全量验证表 `reviewer` 仍为 `agent:auto-cross-check`（设计如此） | 抽样签署覆盖 26 行，不等于 21,492 行逐行签字；该差异已在验证表与正文声明 | `docs/manual-signoff.md` §4、`docs/validation-table.md` §8 |
 | G-02 | 制裁指定日期（**2026-11-18 已关闭**） | 官方 SDN Advanced XML 的实体级 `EntryEvent` 日期已接入：193/193 个匹配事件、94/94 个地址有日期，`designation_date` / `day`；与 2026-10-09 第三方解析表在 91 个重叠地址上零差异 | 日期是实体级，不是地址级上榜日；>365 天与负值在受限分析里单列，不进入中位数 | `config/ofac_advanced.json`、`docs/matching-and-missingness.md` |
-| G-03 | 交易所标签层（**决定不补，2026-11-18**） | 0 个来源、0 条标签，`not_attempted` | 「冻结前资金是否到达交易所」不回答：无可信的带日期充值地址来源；理由见 `docs/restricted-subset-analyses.md` §8 | `docs/b-layer-options.md` |
+| G-03 | 交易所标签层（**v3 已部分补齐**） | 9,680 条带日期 CEX 标签（Ethereum 4,392 / Base 3,250 / Arbitrum 2,038），`label_date < event_date` 前视保护 | 「直接转出到标签交易所地址」的金额可报告；**交易所用户身份、完整充值地址清单仍不可得**，不等于全部资金出口（DEX/桥/OTC 不在内） | `docs/exchange-outflow.md`、本文件 §3 |
 | G-04 | 215 条 USDC 事件的中间实现未登记指纹 | `contract_version_confidence = low` | 不进入版本敏感比较 | `docs/core-event-set.md` |
 | G-05 | 原归档基线链范围只做 Ethereum（**跨链事件已在同窗研究版补齐**） | 原归档批次中 Tron 为 `registered_pending`；新版同窗研究已补齐 TRON USDT 加黑/移除/销毁事件，仅 TRON 历史任意区块归档余额受公开节点限制仍不可用 | 原归档基线内不做跨链表述；跨链统计须按同窗研究版（`docs/aligned-study.md`）口径说明 | `docs/supporting-materials.md` §4、`docs/aligned-study.md` |
 | G-06 | 观察期前 90 条 USDT 事件不入核心集 | 逐条在 `scope_excluded.csv` | 事件计数与 issuer 比较不含它们；其中仍冻结地址的 **D2 余额**已计入 `balances` 的 `at_study_cutoff` 行 | `docs/study-scope.md` §3 |

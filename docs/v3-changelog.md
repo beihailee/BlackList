@@ -3,7 +3,7 @@
 - 版本：**v3.0.0**（2026-11-28）
 - 基线：队友 2026-11-24 交付的 **v2**（git 提交 `5a6f83d`，tag `v1.0-final`；110 个文件、+23,649 行）
 - 当前：`feat/expansion` 分支，自 `5a6f83d` 起 **23 个提交、62 个文件变更（+8,276 / −77 行）**，其中 **44 个新增、18 个修改**
-- v2 交付包 `pj/BlackList_最终交付版.zip`（76,827,872 bytes）**保持不动**，仍是 v2 的冻结快照
+- v2 交付包为历史交付件，不再随本仓库/发布页分发（复现 v2 见 tag `v1.0-final`）
 
 ## 0. 一句话
 
@@ -51,7 +51,7 @@ v2 已经完成 Ethereum+TRON 的事件、同窗研究、实时采集、论文�
 
 ## 5. 文档（新增 8 份专题 + 6 条 Dune SQL）
 
-- 新增：`docs/v3-changelog.md`（本文件）、`docs/adr/0003-v3-versioning.md`、`docs/expansion-dashboard.md`、`docs/exchange-outflow.md`、`docs/tron-grid-verification.md`、`docs/second-source-verification.md`、`docs/tracker-coverage.md`、`docs/sanctions-multi-list.md`、`docs/court-dockets.md`、`docs/outflow-window-sensitivity.md`、`docs/wallet-graph-clustering.md`、`docs/base-arbitrum-cutoff-balances.md`、`docs/dune-worklog.md`、`docs/dune-trial-plan.md`、`docs/expansion-spike.md`、`docs/handoff-2026-11-27.md`
+- 新增：`docs/v3-changelog.md`（本文件）、`docs/adr/0003-v3-versioning.md`、`docs/expansion-dashboard.md`、`docs/exchange-outflow.md`、`docs/tron-grid-verification.md`、`docs/second-source-verification.md`、`docs/tracker-coverage.md`、`docs/sanctions-multi-list.md`、`docs/court-dockets.md`、`docs/outflow-window-sensitivity.md`、`docs/wallet-graph-clustering.md`、`docs/base-arbitrum-cutoff-balances.md`（部分过程文档已归档，不随公开仓库分发）
 - Dune SQL：`base_arbitrum_events`、`cex_labels`、`ofac_exchange_outflow`、`cluster_exchange_outflow`、`outflow_window_sensitivity`、`wallet_graph_shared_counterparties`
 - 更新：`README.md`、`ARTIFACTS.md`、`docs/known-issues.md`（G-08～G-11）、`docs/delivery.md`
 
@@ -72,7 +72,7 @@ v2 已经完成 Ethereum+TRON 的事件、同窗研究、实时采集、论文�
 ## 7. 没有改动的部分
 
 - **核心研究数据集与论文**：Ethereum 5,970 事件、TRON 10,251 日志、同窗 33 月 13,647 事件、D1/D2、生存分析、IEEE 中英文报告与图表——均未修改。
-- **v2 交付包**：`pj/BlackList_最终交付版.zip` 未动。
+- **v2 交付包**：历史交付件，不再随本仓库分发。
 - **数据策略**：`data/` 仍 `.gitignore`，仓库只存代码/文档/看板构建产物。
 
 ## 8. 验证
@@ -98,7 +98,7 @@ python3 scripts/dashboard.py --port 8778            # 看板「链上扩展」�
 | L2 冻结前转出 | 865 个 L2 冻结事件仅 6 个地址冻结前 30 天有转出（Base 3 / Arbitrum 3）；Base 1.49% 流向标签、Arbitrum 0% | 同上 |
 | 交易所实体归因 | 集群 30d 份额 47.03%（对照前 30 天 50.15%，−3.12pp）；Binance 热钱包 32.83%（对照 38.52%）、Kraken 充值 1.04%→2.90%、Bitfinex 热 5.23%→6.87% | `docs/exchange-outflow.md` §4、`exchange_outflow_by_entity.sql` |
 | 逐日曲线与充值地址身份 | 冻结前 60 天逐日流向；44 个被冻 EVM 地址本身即交易所充值地址（BlockFi 11 / Binance 9 / OKX 5 …） | `docs/exchange-outflow.md` §5 |
-| 两跳路径边界 | 3 个种子经 618 个中间地址可达 Binance 充值地址，但路径金额不可相加（重复计数），只报可达性 | `docs/dune-worklog.md` |
+| 两跳路径边界 | 3 个种子经 618 个中间地址可达 Binance 充值地址，但路径金额不可相加（重复计数），只报可达性 | `docs/exchange-outflow.md` §7 |
 | 数据源总览 | API、链×币×事件、匹配、聚类、实时/离线边界汇总 | `docs/data-sources-and-pipeline.md` |
 | 工程修复 | provenance 区分"生成/重算/数据截止"；`verify_analysis.py` 一键重跑离线分析（验证可复现，不引入新事件）；实时模式断点起点崩溃修复；时间戳 helper 并入 `recon/observation.py` | `README.md` §运行、`tests/test_verify_analysis.py` |
 | 答辩图 | `fig5_l2_multichain_events.png`、`fig6_exchange_side.png` | `docs/figures/` |
