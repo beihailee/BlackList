@@ -1,30 +1,120 @@
-# BlackList — Observable Stablecoin Blacklist Events (Ethereum & TRON)
+# BlackList — Observable Stablecoin Blacklist Events (Ethereum, TRON, Base & Arbitrum)
 
 MSBD5017 Topic 8 · PENG Beining, CHANG Juxiao, LI Mingzheng
 
-
-> **复现（助教/评审）**：仓库只含代码/文档/看板/测试；下载 Release 附件 `BlackList_v3_data.zip` 解压到仓库根目录，即可离线复现全部结果——`verify_delivery.py` 7/7、81 项测试、8 页看板，**不需要任何 API key**。详见 [docs/reproducibility.md](docs/reproducibility.md)。
-> **完整项目（含原始数据，给队友写 report）**：`BlackList_v3_full.zip`；**纯源码备份**：`BlackList_v3_repo.zip`。
-> **最终提交说明**：[SUBMISSION.md](SUBMISSION.md)（目录结构、运行方法、结论清单、数据说明、团队分工）。v3 = v2 交付 + feedback 后的改进，tag `v3.2.1`。
-
-> **v3（2026-11-28）**：在队友交付的 v2 基线之上补齐扩展层——Base/Arbitrum 事件与截止余额、9,680 条交易所标签、冻结前定向流出与 6 个窗口的敏感性、多名单制裁、30 宗法院 docket、TronScan 双向对账、转账图聚类，并接入看板「链上扩展」页与总览页。完整变更清单见 [docs/v3-changelog.md](docs/v3-changelog.md)；v2 交付包保持不动。
-
-> **English Quick Start (for graders & reviewers)**
-> - **Final empirical report**: [docs/final-report.html](docs/final-report.html) ([Markdown](docs/final-report.md))
-> - **Offline verification & tests** (Python 3.10+, stdlib only):
->   ```bash
->   python3 scripts/verify_delivery.py
->   python3 -m unittest discover -s tests -v
->   # Optional: live spot-check of historical Ethereum D1/D2 balances against 2 free archive RPCs (no API key)
->   python3 scripts/verify_archive_balances_online.py --samples 12
->   ```
-> - **Launch local dashboard with live Ethereum & TRON sync**: double-click `启动审核看板.command` (macOS) or run `python3 scripts/dashboard.py --live --port 8778 --open`, then open <http://127.0.0.1:8778>. For offline snapshot-only viewing, run `python3 scripts/dashboard.py --port 8778`.
-> - **Two-layer study architecture**:
->   1. *Aligned cross-chain dataset* (`2024-01-01` to `2026-10-01` UTC exclusive, 33 complete months): 13,647 event logs and 11,786 USDT cutoff-address rows, 100% byte-identical offline replay.
->   2. *Extended historical baseline & continuous live monitoring* (`2020-06-16` to `2026-11-13` UTC snapshot + `--live` incremental workers): 5,970 Ethereum logs, 10,251 TRON USDT logs, and the dated Binance disclosed-wallet case (`2022-11-10` disclosure vs. `2026-10-29` dual USDT/USDC freeze).
+**Repository**: <https://github.com/Be1in/BlackList> · **Tag**: `v3.2.1` · **License**: course review & non-commercial academic reuse ([LICENSE](LICENSE))
 
 ---
 
+## Grading Quick Start: compile · deploy · test
+
+This is a Python project plus a prebuilt local dashboard. **Verification, the test suite, and the dashboard
+need no API key, no RPC endpoint and no network access** — only Python and the data snapshot from the
+GitHub Release.
+
+### 0. Prerequisites
+
+| Requirement | Version | Needed for |
+| --- | --- | --- |
+| Python | 3.10+ (tested 3.12 / 3.13) | everything (verification, tests, dashboard) |
+| Data snapshot | `BlackList_v3_data.zip` (~58 MB, GitHub Release) | all checks — `data/` is **not** in git (too large) |
+| Node.js | 20+ (optional) | only if you want to rebuild `dashboard/` (prebuilt `dist/` is committed) |
+| pandas / matplotlib (optional) | see `requirements.txt` | only optional re-analysis & figure redrawing |
+
+### 1. Clone the repository
+
+```bash
+git clone https://github.com/Be1in/BlackList.git
+cd BlackList
+```
+
+### 2. Add the data snapshot (one-time, ~58 MB)
+
+Download the Release asset and unpack it **into the repository root**:
+
+```bash
+curl -L -O https://github.com/Be1in/BlackList/releases/download/v3.2.1/BlackList_v3_data.zip
+unzip BlackList_v3_data.zip -d .
+# expected result: data/{recon,observations,derived,samples,raw/...} appear next to README.md
+```
+
+Integrity: `sha256 b6242bdbe67958d94a486950b3a932fb622896e8830b38605255bf191f643838` (also in [`CHECKSUMS.sha256`](CHECKSUMS.sha256)).
+
+> If the Release asset is unavailable, the same data is inside `BlackList_v3_full.zip` (internal distribution).
+
+### 3. Compile / build
+
+* **Python code**: no build step. Everything used by the graded checks is Python standard library.
+* **Dashboard frontend**: already built (`dashboard/dist/` is committed) — no `npm` needed.
+  Optional rebuild only: `cd dashboard && npm ci && npm run build && cd ..`
+* Optional full analysis stack: `python3 -m pip install -r requirements.txt`
+
+### 4. Run the tests (expected output)
+
+Run from the repository root:
+
+```bash
+python3 scripts/verify_delivery.py
+# expected: 7 lines starting with "PASS", exit code 0
+#   PASS  Historical release: Ethereum 5,970, TRON 10,251, ...
+#   PASS  Aligned release: 13,647 events, 33 months, 11,786 cutoff-address rows, ...
+#   PASS  Dashboard assets, downloadable tables and local report links
+#   ... (7 in total)
+
+python3 -m unittest discover -s tests -v
+# expected: "Ran 81 tests in ~2s" followed by "OK" (0 skipped when data/ is present)
+```
+
+Optional stronger checks (still offline unless noted):
+
+```bash
+python3 scripts/audit_dataset.py --check        # 67/67 contract audits
+python3 scripts/compute_revision_stats.py       # recompute paper statistics
+python3 scripts/verify_analysis.py              # recompute extension analyses from fixed snapshots
+python3 scripts/verify_delivery.py --online     # optional: live RPC spot-check (needs network)
+```
+
+### 5. Deploy / run the system
+
+The system is a local server (no cloud deployment required):
+
+```bash
+python3 scripts/dashboard.py --port 8778
+# open http://127.0.0.1:8778  (8 pages; offline snapshot mode)
+```
+
+* macOS shortcut: double-click `启动审核看板.command`.
+* Live mode (optional; needs RPC endpoints in `.env`, see `.env.example`):
+  `python3 scripts/dashboard.py --live --port 8778`
+* Other ports: `--port 8779` if 8778 is busy.
+
+### 6. Troubleshooting
+
+| Symptom | Fix |
+| --- | --- |
+| `verify_delivery.py` reports missing files / data digest mismatch | data snapshot not unpacked at the repository root — repeat step 2 and check `data/recon/` exists |
+| `unittest` finds 0 tests | run from the repository root; use `python3 -m unittest discover -s tests` |
+| Dashboard shows "degraded / warning" blocks | some `data/` blocks are missing; re-unpack the data snapshot |
+| `ModuleNotFoundError: pandas` | only optional analyses need it: `python3 -m pip install -r requirements.txt` |
+| `Address already in use` | choose another port: `--port 8779` |
+| No API key configured | expected — graded checks are fully offline; keys are only for re-collection |
+
+### 7. Repository map
+
+```
+scripts/      collection, reconstruction, verification and the dashboard server
+tests/        81 offline unit tests (stdlib only)
+docs/         40+ methodology / data-dictionary / boundary documents, Dune SQL, ADRs
+dashboard/    React + Vite source and prebuilt dist/ (8 views)
+config/       study scope, contract fingerprints, lifecycle cases, label registry
+data/         provided by the Release snapshot (not committed)
+README.md     this file   ·  SUBMISSION.md  submission notes & key results
+```
+
+Research context, key numbers and limitations: [`SUBMISSION.md`](SUBMISSION.md) §4/§7.
+Data dictionary and reproduction boundary: [`DATASET.md`](DATASET.md), [`docs/reproducibility.md`](docs/reproducibility.md).
+
+---
 MSBD5017 Topic 8 研究 Ethereum 和 TRON 上可观测的稳定币黑名单事件。课程交付版包括同窗固定研究数据集、历史基线快照、持续实时采集看板和 Binance 公开钱包案例。
 
 ## 同窗研究数据集与看板
@@ -62,7 +152,7 @@ MSBD5017 Topic 8 研究 Ethereum 和 TRON 上可观测的稳定币黑名单事�
 
 | 项 | 值 |
 | --- | --- |
-| Python | 3.13 |
+| Python | 3.10+（验证/测试/看板仅需标准库；完整采集见 requirements.txt） |
 | 依赖 | `requirements.txt`：web3 8.0.0、pandas 3.1.1、pyarrow 26.0.1、requests 2.34.2、tqdm 4.70.1、python-dotenv 1.2.4 |
 
 ```powershell
