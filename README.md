@@ -2,7 +2,7 @@
 
 MSBD5017 Topic 8 · PENG Beining, CHANG Juxiao, LI Mingzheng
 
-**Repository**: <https://github.com/Be1in/BlackList> · **Tag**: `v3.2.1` · **License**: course review & non-commercial academic reuse ([LICENSE](LICENSE))
+**Repository**: <https://github.com/beihailee/BlackList> · **Tag**: `v3.2.1` · **License**: course review & non-commercial academic reuse ([LICENSE](LICENSE))
 
 ---
 
@@ -24,7 +24,7 @@ GitHub Release.
 ### 1. Clone the repository
 
 ```bash
-git clone https://github.com/Be1in/BlackList.git
+git clone https://github.com/beihailee/BlackList.git
 cd BlackList
 ```
 
@@ -33,7 +33,7 @@ cd BlackList
 Download the Release asset and unpack it **into the repository root**:
 
 ```bash
-curl -L -O https://github.com/Be1in/BlackList/releases/download/v3.2.1/BlackList_v3_data.zip
+curl -L -O https://github.com/beihailee/BlackList/releases/download/v3.2.1/BlackList_v3_data.zip
 unzip BlackList_v3_data.zip -d .
 # expected result: data/{recon,observations,derived,samples,raw/...} appear next to README.md
 ```

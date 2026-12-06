@@ -7,7 +7,7 @@
 
 | 项 | 值 |
 | --- | --- |
-| 上游仓库 | `https://github.com/Be1in/BlackList.git`（`origin`） |
+| 上游仓库 | `https://github.com/beihailee/BlackList.git`（`origin`） |
 | 本地开发目录 | `BlackList/`（`data/`、`.env`、`.venv/` 均不入库） |
 | 基线提交 | `3a59a20 docs: drop references to the removed .scratch issue tracker` |
 | 基线标签 | `v0.1.0`（导入上游代码时的快照，便于随时回溯） |
