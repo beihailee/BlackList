@@ -1,0 +1,4 @@
+# BlackList v3.2.1 release artifacts (2026-12-06)
+# Repository integrity is verified by git tag v3.2.1 (commit hash) instead of a zip checksum.
+b6242bdbe67958d94a486950b3a932fb622896e8830b38605255bf191f643838  BlackList_v3_data.zip  # Release attachment (58,016,259 bytes)
+0db55943f883d3f6918bfb81964ca4789234a732932a7c242347866d6765fd41  BlackList_v3_full.zip  # Full project for teammates (149,295,493 bytes)
