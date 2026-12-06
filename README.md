@@ -40,7 +40,7 @@ unzip BlackList_v3_data.zip -d .
 
 Integrity: `sha256 b6242bdbe67958d94a486950b3a932fb622896e8830b38605255bf191f643838` (also in [`CHECKSUMS.sha256`](CHECKSUMS.sha256)).
 
-> If the Release asset is unavailable, the same data is inside `BlackList_v3_full.zip` (internal distribution).
+> Where the data comes from: GitHub → **Releases** → tag `v3.2.1` → asset `BlackList_v3_data.zip`. `data/` is intentionally not in git — one internal file is 128 MB, above GitHub's 100 MB per-file limit.
 
 ### 3. Compile / build
 
@@ -88,7 +88,26 @@ python3 scripts/dashboard.py --port 8778
   `python3 scripts/dashboard.py --live --port 8778`
 * Other ports: `--port 8779` if 8778 is busy.
 
-### 6. Troubleshooting
+### 6. Optional: live collection — which APIs to register
+
+Offline reproduction needs **no** keys. Only re-collection / live monitoring needs accounts; copy
+[`.env.example`](.env.example) to `.env` and fill the variables you use (`.env` is git-ignored).
+
+| Service | Env variable | Used for | Register at | Free tier / notes |
+| --- | --- | --- | --- | --- |
+| Ethereum archive RPC (Alchemy / QuickNode / Ankr / Tenderly) | `ETHEREUM_ARCHIVE_RPC_URL` | historical `balanceOf` / `eth_getCode`, rebuilding the Ethereum baseline | provider site | required only for re-collection |
+| Etherscan V2 | `ETHERSCAN_API_KEY` | log/receipt reference; Arbitrum second source | <https://etherscan.io/apis> | free 3 req/s, 100k/day; **Base needs a paid plan** |
+| TronGrid | `TRONGRID_API_KEY` | TRON event backfill and live monitor | <https://www.trongrid.io/> | 429-prone; scripts pace and retry |
+| TronScan | `TRONSCAN_API_KEY` | tracker blocklist snapshot | <https://tronscan.org/> | 100 rows/page |
+| CourtListener | `COURTLISTENER_API_TOKEN` | federal court docket enumeration | <https://www.courtlistener.com/> | free 5 req/min, 125/day |
+| Dune | `DUNE_API_KEY` | CEX labels, L2 events, pre-freeze outflows, graph inputs | <https://dune.com/> | project's trial ended; all results are bundled offline as CSV |
+| OpenSanctions | *(no key)* | multi-list sanctions snapshot | <https://www.opensanctions.org/> | bulk download |
+| Tenderly / drpc / publicnode | `ETH_MONITOR_RPC`, `ETH_MONITOR_REFERENCE_RPC` | dual-source finalized live check | public endpoints | block-range limits; must be different hosts |
+
+Live mode: `python3 scripts/dashboard.py --live --port 8778` (pulls ETH/TRON events every 120 s and keeps
+them **isolated** from the fixed study dataset). Full details: [`docs/data-sources-and-pipeline.md`](docs/data-sources-and-pipeline.md).
+
+### 7. Troubleshooting
 
 | Symptom | Fix |
 | --- | --- |
@@ -99,7 +118,7 @@ python3 scripts/dashboard.py --port 8778
 | `Address already in use` | choose another port: `--port 8779` |
 | No API key configured | expected — graded checks are fully offline; keys are only for re-collection |
 
-### 7. Repository map
+### 8. Repository map
 
 ```
 scripts/      collection, reconstruction, verification and the dashboard server
