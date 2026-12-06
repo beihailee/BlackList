@@ -59,7 +59,7 @@ python3 scripts/dashboard.py --port 8778    # 离线看板
 
 | 产物 | 给谁 | 内容 | 大小 | SHA-256 |
 | --- | --- | --- | ---: | --- |
-| `BlackList_v3_repo.zip` | GitHub 仓库/评审 | 仅 git 跟踪代码/文档/看板/测试，**不含数据与 IEEE 草稿** | 约 12 MB | 见仓库根 `CHECKSUMS.sha256` |
+| `BlackList_v3_repo.zip` | GitHub 仓库/评审 | 仅 git 跟踪代码/文档/看板/测试，**不含数据与 IEEE 草稿** | 约 6 MB | 见仓库根 `CHECKSUMS.sha256` |
 | `BlackList_v3_data.zip` | 助教/评审（Release 附件） | 数据包：recon/observations/derived/samples + exchange_labels + sanctions 钱包表 + dune-exports | 约 58 MB | 同上 |
 | `BlackList_v3_full.zip` | 队友（写 report） | 完整项目：仓库全部内容（含 IEEE 草稿）+ 完整 `data/raw/` | 约 149 MB | 同上 |
 

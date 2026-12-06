@@ -32,7 +32,7 @@ scripts/  docs/  tests/  dashboard/（源码 + dist）  config/  *.md  .env.exam
 | --- | ---: | --- |
 | `BlackList_v3_data.zip` | 约 58 MB | **数据包**（解压到仓库根目录）：recon/observations/derived/samples + 交易所标签 + 制裁钱包表 + Dune 导出（含 Tornado 全量历史）；配合仓库即可复现全部结果 |
 | `BlackList_v3_full.zip`（给队友） | 约 149 MB | 完整项目：仓库全部内容 + 完整 `data/raw/`（法院 PDF、OpenSanctions 原始 FTM）；写 report 或需重抓原始快照时用 |
-| `BlackList_v3_repo.zip`（可选） | 约 12 MB | 仅 git 跟踪的代码/文档/看板/测试，不含数据（GitHub 仓库的离线备份） |
+| `BlackList_v3_repo.zip`（可选） | 约 6 MB | 仅 git 跟踪的代码/文档/看板/测试，不含数据（GitHub 仓库的离线备份） |
 
 评审最省事的路径是 **clone 仓库 + 下载 `BlackList_v3_data.zip` 解压到仓库根目录**，不需要任何 key。
 
@@ -81,4 +81,4 @@ Dune 查询结果已作为**固定产物**落盘（`data/observations/expansion/
 
 ## 7. 如果只想要代码
 
-`BlackList_v3_repo.zip`（约 12 MB）是纯 git 跟踪内容，适合课程代码查重/提交；不含数据，运行分析前需按第 2.2 节补数据。
+`BlackList_v3_repo.zip`（约 6 MB）是纯 git 跟踪内容，适合课程代码查重/提交；不含数据，运行分析前需按第 2.2 节补数据。

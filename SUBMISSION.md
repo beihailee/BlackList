@@ -90,7 +90,7 @@ TRON 历史余额不可得；只统计直接转出；热钱包语义未拆分；
 
 | 产物 | 大小 | 给谁 | 内容 |
 | --- | ---: | --- | --- |
-| `BlackList_v3_repo.zip`（= 仓库本身） | 约 12 MB | GitHub 仓库 | 仅 git 跟踪的代码/文档/看板/测试（252 文件）；`data/`、`.env` 已在 `.gitignore`；**不含 IEEE 论文草稿** |
+| `BlackList_v3_repo.zip`（= 仓库本身） | 约 6 MB | GitHub 仓库 | 仅 git 跟踪的代码/文档/看板/测试（252 文件）；`data/`、`.env` 已在 `.gitignore`；**不含 IEEE 论文草稿** |
 | `BlackList_v3_data.zip` | 约 58 MB | 助教/评审（Release 附件） | 数据子集：`recon/`、`observations/`、`derived/`、`samples/`、`raw/exchange_labels`、`raw/sanctions` 钱包表、`raw/dune-exports`；解压到仓库根目录即可复现全部结果 |
 | `BlackList_v3_full.zip` | 约 149 MB | 队友（写 final report） | 仓库全部内容（含 IEEE 草稿）+ **完整 `data/raw/`**（法院 PDF、OpenSanctions 原始 FTM） |
 
