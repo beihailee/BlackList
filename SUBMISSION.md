@@ -94,6 +94,8 @@ TRON 历史余额不可得；只统计直接转出；热钱包语义未拆分；
 | `BlackList_v3_data.zip` | 约 58 MB | 助教/评审（Release 附件） | 数据子集：`recon/`、`observations/`、`derived/`、`samples/`、`raw/exchange_labels`、`raw/sanctions` 钱包表、`raw/dune-exports`；解压到仓库根目录即可复现全部结果 |
 | `BlackList_v3_full.zip` | 约 149 MB | 队友（写 final report） | 仓库全部内容（含 IEEE 草稿）+ **完整 `data/raw/`**（法院 PDF、OpenSanctions 原始 FTM） |
 
+**评测说明（compile / deploy / test）见 README 的 [Grading Quick Start](README.md#grading-quick-start-compile--deploy--test)。**
+
 **助教复现步骤（无需 API key）：**
 
 ```bash
