@@ -38,7 +38,7 @@ unzip BlackList_v3_data.zip -d .
 # expected result: data/{recon,observations,derived,samples,raw/...} appear next to README.md
 ```
 
-Integrity: `sha256 b6242bdbe67958d94a486950b3a932fb622896e8830b38605255bf191f643838` (also in [`CHECKSUMS.sha256`](CHECKSUMS.sha256)).
+Integrity: `sha256 8ff2dafb5626b9ce886f5698a7c6c7e7868410005bc62b86cf4738182d26fc6b` (also in [`CHECKSUMS.sha256`](CHECKSUMS.sha256)).
 
 > Where the data comes from: GitHub → **Releases** → tag `v3.2.1` → asset `BlackList_v3_data.zip`. `data/` is intentionally not in git — one internal file is 128 MB, above GitHub's 100 MB per-file limit.
 
