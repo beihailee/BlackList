@@ -102,7 +102,7 @@ python3 scripts/dashboard.py --port 8778            # 看板「链上扩展」�
 | 数据源总览 | API、链×币×事件、匹配、聚类、实时/离线边界汇总 | `docs/data-sources-and-pipeline.md` |
 | 工程修复 | provenance 区分"生成/重算/数据截止"；`verify_analysis.py` 一键重跑离线分析（验证可复现，不引入新事件）；实时模式断点起点崩溃修复；时间戳 helper 并入 `recon/observation.py` | `README.md` §运行、`tests/test_verify_analysis.py` |
 | 答辩图 | `fig5_l2_multichain_events.png`、`fig6_exchange_side.png` | `docs/figures/` |
-| 报告与测试 | 测试 **81 项**（此前 71）；IEEE 中英文报告同步 v3 内容，标记为**草稿**（非提交版） | `docs/final-report-ieee.tex`、`docs/final-report-ieee-cn.tex` |
+| 报告与测试 | 测试 **81 项**（此前 71）；IEEE 中英文报告同步 v3 内容，标记为**草稿**（非提交版，已从仓库移除） | 本地另存 `pj/BlackList_v3_ieee_drafts/` |
 
 ## 9. 结构性边界（v3 未解决、也不打算硬补）
 

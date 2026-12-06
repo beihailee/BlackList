@@ -59,7 +59,7 @@ python3 scripts/dashboard.py --port 8778    # 打开 http://127.0.0.1:8778
 - 本提交包含的数据子集：`recon/`（核心重建批次）、`observations/`（同窗/对齐/扩展层/实时归档）、`derived/`、`samples/`，以及看板路由需要的 `raw/exchange_labels/`（2MB）；
 - **不包含** `data/raw/`（RPC 原始响应、OFAC 快照、Dune 导出、法院 PDF 缓存，约 533MB）；如需从零重建，按 `DATASET.md` §5 与各文档的复现命令执行；
 - 所有研究数字锚定固定快照：SHA-256、execution ID、`generated/refreshed/data_as_of` 三段时间戳；
-- **IEEE 论文（`docs/final-report-ieee*.pdf/tex`）是组内草稿，不随提交包分发**；看板「报告」链接指向的是 v2 的 `docs/final-report.html`。
+- **IEEE 论文草稿已从仓库与 git 历史中移除**（本地另存于 `pj/BlackList_v3_ieee_drafts/`，不随仓库/数据包分发）；看板「报告」链接指向的是 v2 的 `docs/final-report.html`。
 
 ## 6. 回应 feedback 的对照
 
@@ -109,8 +109,7 @@ python3 scripts/dashboard.py --port 8778    # 8 页看板
 
 **队友写 report 的步骤：** 解压 `BlackList_v3_full.zip` → 直接运行上述三条命令；全部方法、口径、数字与边界见 `docs/`（40+ 份）与 `SUBMISSION.md` 第 4 节结论清单；校验值见仓库根 `CHECKSUMS.sha256`。
 
-**推送前清理草稿（可选）：** IEEE 草稿在本地保留但不随公开仓库提交，可用
-`git rm --cached docs/final-report-ieee.tex docs/final-report-ieee.pdf docs/final-report-ieee-cn.tex docs/final-report-ieee-cn.pdf`（保留本地文件），再提交。
+**草稿状态：** IEEE 论文草稿（`final-report-ieee*`）已从仓库与 git 历史中彻底移除，不需要再做额外清理；本地副本仅保存在 `pj/BlackList_v3_ieee_drafts/`。
 
 **绝不能提交 `.env` 或任何密钥；如曾泄露请轮换。** 需要重新采集/重跑 Dune 的部分见 [docs/reproducibility.md](docs/reproducibility.md)。
 
