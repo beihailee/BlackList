@@ -7,7 +7,7 @@
 
 | 层级 | 需要什么 | 能做什么 | 是否需要 key |
 | --- | --- | --- | --- |
-| **T0 · 离线复现（推荐给评审）** | 仓库 + Release 附件 `BlackList_v3_final.zip`（约 64 MB，含数据子集与 Dune 全量 Tornado 历史） | `verify_delivery.py` 7/7、81 项测试、启动看板（8 个页面）、所有研究数字 | ❌ 不需要 |
+| **T0 · 离线复现（推荐给评审）** | 仓库 + Release 附件 `BlackList_v3_data.zip`（约 60 MB，含数据子集与 Dune 全量 Tornado 历史） | `verify_delivery.py` 7/7、81 项测试、启动看板（8 个页面）、所有研究数字 | ❌ 不需要 |
 | **T1 · 重跑离线分析** | T0 + 少量原始快照（`data/raw/exchange_labels`、`data/raw/sanctions/*.csv`、`data/raw/dune-exports` 小文件） | 重新生成扩展层 JSON、重算制裁匹配/图聚类/核心数据再分析 | ❌ 不需要 |
 | **T2 · 重新采集** | 自己的端点与 key（`.env`，见 `.env.example`） | 实时采集 ETH/TRON、TronGrid 重取、CourtListener 抓取、OpenSanctions 下载、Dune 查询 | ✅ 需要 |
 | **T3 · 从零重建核心集** | 归档 RPC + Etherscan + 固定快照 | 按 `DATASET.md` §5 重建 v1 核心批次（冷跑约 2 小时） | ✅ 需要 |
@@ -26,23 +26,23 @@ scripts/  docs/  tests/  dashboard/（源码 + dist）  config/  *.md  .env.exam
 
 ### 2.2 Release 附件（数据）
 
-在 GitHub 的 `Releases` 页面为 tag `v3.2.0` 上传：
+在 GitHub 的 `Releases` 页面为 tag `v3.2.1` 上传：
 
 | 附件 | 大小 | 内容 |
 | --- | ---: | --- |
-| `BlackList_v3_final.zip` | 约 64 MB | 完整可运行目录：代码 + 文档 + 看板 dist + 81 项测试 + 数据子集（recon/observations/derived/samples + 交易所标签 + 制裁钱包表 + Dune 导出含 Tornado 全量历史）；离线可重跑 `analyze_dune_exports.py`；不含 IEEE 论文草稿 |
-| `BlackList_v3_full.zip`（可选，已打包） | 约 147 MB | 完整 `data/raw/`（法院 PDF、OpenSanctions 原始 FTM、Dune 导出）；只有要重抓法院/制裁原始快照或完整复现时才需要 |
-| `BlackList_v3_code.zip`（可选） | 约 6 MB | 仅 git 跟踪的代码/文档/看板/测试，不含数据 |
+| `BlackList_v3_data.zip` | 约 60 MB | **数据包**（解压到仓库根目录）：recon/observations/derived/samples + 交易所标签 + 制裁钱包表 + Dune 导出（含 Tornado 全量历史）；配合仓库即可复现全部结果 |
+| `BlackList_v3_full.zip`（给队友） | 约 147 MB | 完整项目：仓库全部内容 + 完整 `data/raw/`（法院 PDF、OpenSanctions 原始 FTM）；写 report 或需重抓原始快照时用 |
+| `BlackList_v3_repo.zip`（可选） | 约 12 MB | 仅 git 跟踪的代码/文档/看板/测试，不含数据（GitHub 仓库的离线备份） |
 
-评审最省事的路径是 **只下载 `BlackList_v3_final.zip`**，解压即用，不需要任何 key。
+评审最省事的路径是 **clone 仓库 + 下载 `BlackList_v3_data.zip` 解压到仓库根目录**，不需要任何 key。
 
 ## 3. 评审者的操作步骤（README 已写）
 
 ```bash
 git clone <repo> BlackList_v3
 cd BlackList_v3
-# 下载 Release 里的 BlackList_v3_final.zip 并解压覆盖（或直接解压它）
-unzip BlackList_v3_final.zip -d .
+# 下载 Release 里的 BlackList_v3_data.zip，解压到仓库根目录（得到 data/）
+unzip BlackList_v3_data.zip -d .
 python3 scripts/verify_delivery.py          # 7/7 PASS
 python3 -m unittest discover -s tests       # 81 项通过
 python3 scripts/dashboard.py --port 8778    # http://127.0.0.1:8778
@@ -81,4 +81,4 @@ Dune 查询结果已作为**固定产物**落盘（`data/observations/expansion/
 
 ## 7. 如果只想要代码
 
-`BlackList_v3_code.zip`（约 6 MB）是纯 git 跟踪内容，适合课程代码查重/提交；不含数据，运行分析前需按第 2.2 节补数据。
+`BlackList_v3_repo.zip`（约 12 MB）是纯 git 跟踪内容，适合课程代码查重/提交；不含数据，运行分析前需按第 2.2 节补数据。

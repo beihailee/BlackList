@@ -86,11 +86,31 @@ TRON 历史余额不可得；只统计直接转出；热钱包语义未拆分；
 
 ## 9. 上传到 GitHub / 给别人复现
 
-- **仓库**：只提交 git 跟踪的代码/文档/看板/测试（13MB），`data/` 与 `.env` 已被 `.gitignore` 排除；
-- **Release 附件**：为 tag `v3.2.0` 上传 `BlackList_v3_final.zip`（**约 64 MB**，含数据子集与 Dune 全量 Tornado 历史，离线可重跑主要分析）；另可上传 `BlackList_v3_full.zip`（约 147 MB，含完整 `data/raw/`）与 `BlackList_v3_code.zip`（约 6 MB，仅代码）；IEEE 论文草稿不随包分发；
-- **评审者**：`git clone` → 下载 Release 附件解压 → `verify_delivery.py`（7/7）、`unittest`（81 项）、`dashboard.py` 即可，无需 key；
-- **需要 key 的部分**（重新采集、Dune 重跑、法院抓取）见 [docs/reproducibility.md](docs/reproducibility.md)；
-- 绝不能提交 `.env` 或任何密钥；如曾泄露请轮换。
+**三个产物，各给不同的人：**
+
+| 产物 | 大小 | 给谁 | 内容 |
+| --- | ---: | --- | --- |
+| `BlackList_v3_repo.zip`（= 仓库本身） | 约 12 MB | GitHub 仓库 | 仅 git 跟踪的代码/文档/看板/测试（252 文件）；`data/`、`.env` 已在 `.gitignore`；**不含 IEEE 论文草稿** |
+| `BlackList_v3_data.zip` | 约 60 MB | 助教/评审（Release 附件） | 数据子集：`recon/`、`observations/`、`derived/`、`samples/`、`raw/exchange_labels`、`raw/sanctions` 钱包表、`raw/dune-exports`；解压到仓库根目录即可复现全部结果 |
+| `BlackList_v3_full.zip` | 约 147 MB | 队友（写 final report） | 仓库全部内容（含 IEEE 草稿）+ **完整 `data/raw/`**（法院 PDF、OpenSanctions 原始 FTM） |
+
+**助教复现步骤（无需 API key）：**
+
+```bash
+git clone <repo> BlackList_v3 && cd BlackList_v3
+# 从 Release 下载 BlackList_v3_data.zip，解压到当前目录（覆盖出 data/）
+unzip BlackList_v3_data.zip -d .
+python3 scripts/verify_delivery.py          # 7/7 PASS
+python3 -m unittest discover -s tests       # 81 项通过
+python3 scripts/dashboard.py --port 8778    # 8 页看板
+```
+
+**队友写 report 的步骤：** 解压 `BlackList_v3_full.zip` → 直接运行上述三条命令；全部方法、口径、数字与边界见 `docs/`（40+ 份）与 `SUBMISSION.md` 第 4 节结论清单；校验值见仓库根 `CHECKSUMS.sha256`。
+
+**推送前清理草稿（可选）：** IEEE 草稿在本地保留但不随公开仓库提交，可用
+`git rm --cached docs/final-report-ieee.tex docs/final-report-ieee.pdf docs/final-report-ieee-cn.tex docs/final-report-ieee-cn.pdf`（保留本地文件），再提交。
+
+**绝不能提交 `.env` 或任何密钥；如曾泄露请轮换。** 需要重新采集/重跑 Dune 的部分见 [docs/reproducibility.md](docs/reproducibility.md)。
 
 ## 10. 许可
 

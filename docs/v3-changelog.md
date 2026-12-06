@@ -128,3 +128,12 @@ python3 scripts/dashboard.py --port 8778            # 看板「链上扩展」�
 | 工程 | `refresh_analysis.py` → `verify_analysis.py`（验证可复现，默认不写归档）；新增 `analyze_core_with_labels.py`、`analyze_dune_exports.py` |
 | 交付 | 新增 `SUBMISSION.md`、`docs/reproducibility.md`、`docs/dashboard-ia.md`；三个交付包（final/code/full）；tag `v3.2.0` |
 
+## 12. v3.2.1（2026-12-06）：发布整理
+
+只做交付形态，不动研究内容：
+
+- 仓库/数据/完整包统一为 `BlackList_v3_repo.zip`、`BlackList_v3_data.zip`、`BlackList_v3_full.zip` 三个产物；
+- 助教复现路径改为「clone + 解压数据包」两步，`verify_delivery.py` 7/7、81 项测试、8 页看板均无需 key；
+- 校验值统一登记到仓库根 `CHECKSUMS.sha256`；`ARTIFACTS.md` 不再在包内记录自身 SHA（避免自引用）；
+- IEEE 论文草稿不随公开仓库/数据包分发，仅保留在完整包与本地。
+
